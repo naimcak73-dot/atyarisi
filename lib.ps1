@@ -74,27 +74,46 @@ function Read-PayloadCache([string]$cf, [string]$msg) {
 
 function Build-Payload([string]$tarih, [bool]$hizli) {
     $script:Hizli = [bool]$hizli
-    $cf = Get-PayloadCacheFile $tarih $(if ($script:Yabanci) { '-yd' } else { '' })
-    # hizli yol + 15 dk'dan taze onbellek: aga hic cikmadan aninda ver.
-    # ONEMLI: dosya zamani yetmez; depodan gelen gun-*.json her kosuda "yeni"
-    # gorunur. Icerikteki Uretim damgasi da taze olmali, yoksa eski veri doner.
-    if ($hizli -and $cf -and (Test-Path $cf)) {
-        try {
-            $taze = ((Get-Date) - (Get-Item $cf).LastWriteTime).TotalMinutes -lt 15
-            if ($taze) {
-                $ham = [System.IO.File]::ReadAllText($cf, [System.Text.Encoding]::UTF8)
+    $ek = if ($script:Yabanci) { '-yd' } else { '' }
+    $cf = Get-PayloadCacheFile $tarih $ek
+    $d = [datetime]::MinValue
+    [void][datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$d)
+
+    # Hizli mod onbellegi ayri klasorde: yayina kopyalanan gun-*.json dosyalarina
+    # karismaz, ama her acilista TJK'dan yeniden cekmeyi de onler.
+    $cfH = $null
+    if ($d -ne [datetime]::MinValue) {
+        $hDir = Join-Path (Join-Path $script:Root 'veri') 'onbellek'
+        if (-not (Test-Path $hDir)) { New-Item -ItemType Directory -Path $hDir -Force | Out-Null }
+        $cfH = Join-Path $hDir ('hizli-' + $d.ToString('yyyyMMdd', $script:CIV) + $ek + '.json')
+    }
+
+    # 15 dk taze mi? Dosya zamani tek basina yetmez (depodan gelen dosya "yeni"
+    # gorunur); icerikteki Uretim damgasi da taze olmali.
+    $tazeMi = {
+        param($f)
+        if (-not $f -or -not (Test-Path $f)) { return $false }
+        $t = (((Get-Date) - (Get-Item $f).LastWriteTime).TotalMinutes -lt 15)
+        if ($t) {
+            try {
+                $ham = [System.IO.File]::ReadAllText($f, [System.Text.Encoding]::UTF8)
                 $um = [regex]::Match($ham, '"Uretim"\s*:\s*"(\d{2}\.\d{2}\.\d{4} \d{2}:\d{2})"')
                 if ($um.Success) {
                     $ud = [datetime]::MinValue
                     if ([datetime]::TryParseExact($um.Groups[1].Value, 'dd.MM.yyyy HH:mm', $script:CIV, 'None', [ref]$ud)) {
-                        $taze = (((Get-Date) - $ud).TotalMinutes -lt 15)
+                        $t = (((Get-Date) - $ud).TotalMinutes -lt 15)
                     }
                 }
-            }
-            if ($taze) {
-                $c = Read-PayloadCache $cf 'Önbellekten gösteriliyor (son 15 dk).'
-                if ($c) { return $c }
-            }
+            } catch {}
+        }
+        return $t
+    }
+
+    $okumaDosya = if ($hizli) { $cfH } else { $cf }
+    if ($okumaDosya -and (& $tazeMi $okumaDosya)) {
+        try {
+            $c = Read-PayloadCache $okumaDosya 'Önbellekten gösteriliyor (son 15 dk).'
+            if ($c) { return $c }
         } catch {}
     }
     # TJK kapali isaretli: agi hic denemeden onbellegi ver (aninda)
@@ -121,12 +140,14 @@ function Build-Payload([string]$tarih, [bool]$hizli) {
         Tarih    = $g.Tarih
         TarihISO = $iso
         Hava     = $g.Hava
+        Hizli    = [bool]$hizli
         Sehirler = $g.Sehirler
     }
-    # gercek veri geldiyse gun payload'ini onbellege yaz (TJK kapaliyken aninda acilsin)
-    # hizli modda jokey/gecmis alanlari bos kalir; onbellegi eksik veriyle ezme
-    if ($cf -and -not $hizli -and @($g.Sehirler).Count -gt 0) {
-        try { [System.IO.File]::WriteAllText($cf, (($out | ConvertTo-Json -Depth 16 -Compress) -replace '</','<\/'), (New-Object System.Text.UTF8Encoding($false))) } catch {}
+    # Gercek veri geldiyse onbellege yaz. Hizli ve tam paket ayri dosyalara
+    # gider; hizli paket eksik alanlarla tam onbellegi ezmez.
+    $yazDosya = if ($hizli) { $cfH } else { $cf }
+    if ($yazDosya -and @($g.Sehirler).Count -gt 0) {
+        try { [System.IO.File]::WriteAllText($yazDosya, (($out | ConvertTo-Json -Depth 16 -Compress) -replace '</','<\/'), (New-Object System.Text.UTF8Encoding($false))) } catch {}
     }
     return $out
 }
@@ -235,7 +256,7 @@ function Add-StatsQueue([string]$tip, [int]$n, [string]$sehir, [string]$grup = '
     } catch {}
 }
 
-function Build-StatsData([string]$tip, [string]$grup, [int]$n, [string]$sehir = '', [string]$mesafe = '', [string]$cins = '', [bool]$hizliField = $false) {
+function Build-StatsData([string]$tip, [string]$grup, [int]$n, [string]$sehir = '', [string]$mesafe = '', [string]$cins = '', [bool]$hizliField = $false, [string]$hedefTarih = '', [string]$hedefKosu = '') {
     # "Şartlı 4/DHÖW" -> "Şartlı 4" (kutuphane anahtari tek olsun)
     $tip = (([string]$tip) -split '/')[0].Trim()
     # Anahtar: tip + kategori (yaş/ırk) + adet + hipodrom.
@@ -244,6 +265,14 @@ function Build-StatsData([string]$tip, [string]$grup, [int]$n, [string]$sehir = 
     if (-not $sehir) { $sehir = '-1' }
     if ($sehir -notmatch '^-?\d+$') { $sehir = '-1' }
     $script:StatsKosu = $n
+    # Gecmis bir gun icin hesaplaniyorsa sonuc kutuphaneye yazilmaz; tarihe
+    # bagli veri ortak anahtari kirletmesin.
+    $hedefGecmis = $false
+    if ($hedefTarih) {
+        $hd = [datetime]::MinValue
+        if (-not [datetime]::TryParseExact($hedefTarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$hd)) { [void][datetime]::TryParse($hedefTarih, $script:CIV, 'None', [ref]$hd) }
+        if ($hd -ne [datetime]::MinValue -and $hd.Date -lt (Get-Date).Date) { $hedefGecmis = $true }
+    }
     $dir = Join-Path $script:Root 'veri'
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     $key = (($tip + '|' + $grup + '|' + $n + '|' + $sehir + '|' + $mesafe + '|' + $cins) -replace '[^A-Za-z0-9]+', '_')
@@ -273,9 +302,11 @@ function Build-StatsData([string]$tip, [string]$grup, [int]$n, [string]$sehir = 
     # Kategori (grup) seçiliyken de kadro gerekir; yoksa favori/sürpriz/HP boş kalır.
     $race = [pscustomobject]@{ Tip=$tip; Grup=$grup; SehirId=-1; Sehir=''; Pist=''; Mesafe=0; MesafeBand=$mesafe; CinsiyetId=$cins; HizliField=[bool]($mesafe -or $cins) }
     try {
-        $res = Build-RaceTypeStats $race $queryOptions $sehir
+        $res = Build-RaceTypeStats $race $queryOptions $sehir $hedefTarih $hedefKosu
         if ($res -and -not $res.Hata -and [int]$res.KosuSayisi -gt 0) {
-            try { [System.IO.File]::WriteAllText($file, ($res | ConvertTo-Json -Depth 12 -Compress), (New-Object System.Text.UTF8Encoding($false))) } catch {}
+            if (-not $hedefGecmis) {
+                try { [System.IO.File]::WriteAllText($file, ($res | ConvertTo-Json -Depth 12 -Compress), (New-Object System.Text.UTF8Encoding($false))) } catch {}
+            }
             Clear-StatsFail $file
         } elseif ($res -and $res.Hata) {
             Set-StatsFail $file 20
@@ -480,7 +511,7 @@ function Build-RaceAnalysis([string]$tarih, [string]$kosu, [string]$sehirId, [st
             if (Test-Path $sf) {
                 try { $stats = [System.IO.File]::ReadAllText($sf, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } catch { $stats = $null }
             }
-            if (-not $stats) { $stats = Build-StatsData ([string]$race.Tip) ([string]$race.Grup) 50 }
+            if (-not $stats) { $stats = Build-StatsData ([string]$race.Tip) ([string]$race.Grup) 50 '' '' '' $false $tarih ([string]$kosu) }
         } else {
             $stats = Get-StatsCache $sf
             if (-not $stats) { Add-StatsQueue ([string]$race.Tip) 50 '-1' ([string]$race.Grup) '' '' }

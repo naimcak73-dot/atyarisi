@@ -13,12 +13,12 @@
 <style>
   :root{
     --bg:#0f1115; --card:#171a21; --card2:#1d222b; --ink:#e8ecf1; --muted:#98a2b3;
-    --line:#2a3140; --accent:#4f8cff; --good:#2fbf71; --warn:#f0a63c; --bad:#e0575b;
+    --line:#2a3140; --accent:#4f8cff; --sel:#18b39a; --good:#2fbf71; --warn:#f0a63c; --bad:#e0575b;
     --kum:#8a5a2b; --cim:#2e7d32; --side:#12151b;
   }
   :root[data-theme="light"]{
     --bg:#f5f7fb; --card:#ffffff; --card2:#f0f3f8; --ink:#1c2430; --muted:#5b6676;
-    --line:#dfe5ee; --accent:#2f6fe0; --good:#128a4b; --warn:#b9781d; --bad:#c23b3f; --side:#ffffff;
+    --line:#dfe5ee; --accent:#2f6fe0; --sel:#0f8f7c; --good:#128a4b; --warn:#b9781d; --bad:#c23b3f; --side:#ffffff;
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
@@ -69,11 +69,13 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   .cityhead{font-size:16px;margin:18px 2px 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}
   .cities{display:flex;flex-wrap:wrap;gap:7px}
   .citybtn{padding:7px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;cursor:pointer;font-size:13px}
-  .citybtn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .citybtn.active{background:var(--sel);border-color:var(--sel);color:#041c17}
   .racechip{display:block;width:100%;text-align:left;padding:6px 10px;margin:4px 0;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:12.5px}
   .racechip:hover{border-color:var(--accent)}
   .side .rank{padding:4px 0}
   .race{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:14px 0;overflow:hidden;scroll-margin-top:80px}
+  .rak-mini{font-size:10.5px;color:var(--muted);margin-left:6px;white-space:nowrap}
+  .rak-mini .ok{color:var(--good);font-weight:600}
   .at-mini{display:none}
   @media (max-width:700px){
     .at-mini{display:block;margin-top:2px;font-size:11px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
@@ -99,6 +101,14 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   .sonucbar .sb-ad{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--good)}
   .sonucbar .sb-at{white-space:nowrap}
   .sonucbar .sb-at>b{color:var(--good)}
+  .secimbadge{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:7px 12px;border-top:1px solid var(--line);background:rgba(79,140,255,.06);font-size:12.5px;cursor:pointer}
+  .secimbadge .sb2{display:inline-flex;align-items:baseline;gap:5px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+  .secimbadge .sb2.fav{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+  .secimbadge .sb2.fav b{color:var(--good)}
+  .secimbadge .sb-why{font-size:11px;color:var(--muted)}
+  .gecmisbadge{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;padding:6px 12px;border-top:1px solid var(--line);background:var(--card2);font-size:12px;cursor:pointer}
+  .gecmisbadge .gb{padding:1px 7px;border:1px solid var(--line);border-radius:7px;background:var(--card);white-space:nowrap}
+  .gecmisbadge .gb-ok{color:var(--warn);font-size:11.5px}
   #gunSonucPanel{max-width:1400px;margin:12px auto 0;padding:12px 16px;border:1px solid var(--line);
     border-radius:12px;background:var(--card,#171b22)}
   #gunSonucPanel h3{font-size:12px;letter-spacing:.4px;text-transform:uppercase;color:var(--accent);margin:12px 0 6px}
@@ -107,6 +117,11 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   .grow{padding:6px 0;border-bottom:1px dashed var(--line);font-size:12.5px;line-height:1.6}
   .gat{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:3px}
   .gat>span{white-space:nowrap}
+  .gres{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}
+  .gres .gad{font-weight:600}
+  .gres .gjk{font-size:11px;color:var(--muted)}
+  .gres.win .gad{font-size:15px;font-weight:800;color:var(--ink)}
+  .gres.win .gjk{font-size:12px;color:var(--ink);font-weight:600}
   .galt{margin:8px 0 2px;padding:7px 10px;border-radius:8px;background:rgba(47,191,113,.12);font-size:13px}
   .rank[data-j]{cursor:pointer;border-radius:6px;padding-left:4px}
   .rank[data-j]:hover{background:rgba(79,140,255,.10)}
@@ -149,14 +164,23 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   .rank{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}
   .rank:last-child{border-bottom:none}
   .rank b{color:var(--ink)}
+  .rank.best{border:1px solid var(--good);border-radius:9px;padding:6px 8px;background:rgba(47,191,113,.10)}
+  .idm-ok{color:var(--good);font-weight:700}
+  .idm-ele{color:var(--bad);font-weight:700}
+  .idm-uyar{color:var(--warn);font-weight:700}
+  .idm-en{color:var(--good);font-weight:800}
+  .idm-dist{color:var(--warn);font-weight:700}
   .star{color:var(--warn)}
   .btn-stats{margin-top:14px;padding:9px 16px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;font-weight:600}
   .btn-stats:hover{background:var(--accent);color:#fff}
+  .btn-stats.ikincil{border-color:var(--line);color:var(--muted)}
+  .btn-stats.ikincil:hover{background:var(--card2);color:var(--text);border-color:var(--muted)}
   .stats{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
   .bars{display:flex;flex-direction:column;gap:6px}
-  .bar{display:grid;grid-template-columns:78px 1fr 52px;align-items:center;gap:8px;font-size:12.5px}
-  .bar .track{height:9px;background:var(--card);border-radius:6px;overflow:hidden}
-  .bar .fill{height:100%;background:var(--accent)}
+  .bar{display:grid;grid-template-columns:56px minmax(90px,1fr) 170px;align-items:center;gap:10px;font-size:12.5px}
+  .bar .track{height:11px;background:var(--card2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .bar .fill{display:block;height:100%;background:var(--sel);border-radius:6px;min-width:2px}
+  .bar .num{white-space:nowrap;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
   .kpi{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
   .kpi div{font-size:13px}
   .kpi b{font-size:17px;display:block}
@@ -164,13 +188,18 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   footer{color:var(--muted);font-size:12px;text-align:center;padding:26px 16px}
   .note{font-size:12px;color:var(--muted);margin-top:6px}
   .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .hrow .hbas{display:flex;align-items:center;gap:8px;min-width:0}
+  .horseFig{flex:0 0 auto;line-height:0;color:var(--accent)}
+  .horseFig svg{display:block;height:48px;width:auto}
+  .horseFig.arka{color:var(--muted);opacity:.85}
+  .horseFig.arka svg{height:34px;transform:scaleX(-1)}
   .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
   .datenav{display:flex;align-items:center;gap:6px;position:relative}
   .datenav button{padding:7px 11px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;cursor:pointer}
   .datenav .dtlbl{font-weight:600;min-width:150px;text-align:center}
   .datenav .mini{font-size:12px;padding:6px 9px;color:var(--accent)}
   .dthide{position:absolute;left:0;bottom:0;opacity:0;width:0;height:0;border:0;padding:0}
-  .cityrow{display:flex;align-items:center;gap:4px;width:100%;max-width:100%;overflow:hidden}
+  .cityrow{display:flex;align-items:center;gap:4px;flex:1 1 320px;min-width:0;max-width:100%;overflow:hidden}
   .cscroll{flex:0 0 auto;width:26px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;padding:0}
   .citybar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;max-width:none;flex:1 1 auto;min-width:0;scrollbar-width:auto;scrollbar-color:#9aa7b4 #222a33;-webkit-overflow-scrolling:touch}
   .citybar::-webkit-scrollbar{height:10px;display:block}
@@ -197,18 +226,31 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
     aside{position:static;max-height:none;order:-1;margin:2px 0 8px}
     .hide-s{display:none}
   }
+  @media(max-width:1100px){
+    .horseFig.arka{display:none}
+    .horseFig svg{height:40px}
+  }
   @media(max-width:640px){
+    header{position:static}
     .datenav button,.datenav .dtlbl,.themetog,.citybtn,.racechip{min-height:40px}
     .cscroll{width:40px;height:40px}
     th,td{padding:6px 5px}
     .datenav .dtlbl{min-width:118px;font-size:12.5px}
     .datenav button{padding:6px 9px}
-    .ust{gap:8px}
-    .logoKutu{width:86px;height:58px;font-size:9px}
-    .ustSag h1{font-size:17px}
-    .ustSag .sub{font-size:12px}
+    .ust{gap:8px;align-items:flex-start}
+    .logoKutu{width:78px;height:54px;font-size:9px}
+    .hrow{flex-wrap:wrap;row-gap:6px}
+    .hrow .hbas{flex:1 1 100%;width:100%}
+    .hrow>div:last-child{margin-left:auto}
+    .ustSag h1{font-size:16.5px;line-height:1.2;white-space:normal}
+    .horseFig{display:none}
+    .ustSag .sub{font-size:11.5px;line-height:1.35;display:block;max-height:3.9em;overflow:hidden}
     .ustSag .hrow{gap:6px}
     .ustSag .themetog{font-size:11.5px;padding:5px 8px}
+    .loadbanner{top:auto;bottom:12px;font-size:12px;padding:7px 12px;max-width:92vw}
+    .kpi{gap:10px 16px}
+    .bars .bar{grid-template-columns:48px minmax(70px,1fr) 118px;gap:8px;font-size:12px}
+    .bar .num{font-size:11.5px}
     .hlinks{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;margin:2px 0 6px;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
     .hlinks::-webkit-scrollbar{display:none}
     .hlinks a,.hlinks button{flex:0 0 auto;font-size:11.5px;padding:5px 9px;min-height:32px;white-space:nowrap}
@@ -225,7 +267,11 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
     </div>
     <div class="ustSag">
       <div class="hrow">
-        <h1>Naim Baba Yarış Analizi</h1>
+        <div class="hbas">
+          <span class="horseFig" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170" fill="none"><g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M58 84 C44 76 27 84 19 105 C29 96 40 93 50 95 C43 104 43 114 47 124 C51 110 57 98 66 94 Z"/><path d="M64 106 C54 120 50 134 54 148" stroke-width="8"/><path d="M80 112 C86 126 82 138 86 150" stroke-width="6"/><path d="M136 110 C144 122 140 134 132 144" stroke-width="6"/><path d="M146 106 C158 118 170 128 174 142" stroke-width="8"/><path fill="currentColor" stroke="none" d="M50 98 C50 83 68 75 94 74 C118 73 144 79 152 90 C158 100 150 109 132 112 C108 116 74 114 60 107 C53 103 50 101 50 98 Z"/><path fill="currentColor" stroke="none" d="M128 98 C138 78 152 62 170 50 L192 68 C176 78 162 92 152 110 Z"/><path fill="currentColor" stroke="none" d="M171 47 C179 38 198 42 208 50 C217 57 220 67 212 72 C205 77 194 74 186 68 C177 61 166 55 171 47 Z"/><path fill="currentColor" stroke="none" d="M175 45 L171 27 L183 39 Z"/><path fill="currentColor" stroke="none" d="M185 42 L191 26 L196 45 Z"/><path d="M170 54 C178 55 182 60 184 67" stroke-width="5"/></g></svg></span>
+          <h1>Naim Baba Yarış Analizi</h1>
+          <span class="horseFig arka" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170" fill="none"><g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M58 84 C44 76 27 84 19 105 C29 96 40 93 50 95 C43 104 43 114 47 124 C51 110 57 98 66 94 Z"/><path d="M64 106 C54 120 50 134 54 148" stroke-width="8"/><path d="M80 112 C86 126 82 138 86 150" stroke-width="6"/><path d="M136 110 C144 122 140 134 132 144" stroke-width="6"/><path d="M146 106 C158 118 170 128 174 142" stroke-width="8"/><path fill="currentColor" stroke="none" d="M50 98 C50 83 68 75 94 74 C118 73 144 79 152 90 C158 100 150 109 132 112 C108 116 74 114 60 107 C53 103 50 101 50 98 Z"/><path fill="currentColor" stroke="none" d="M128 98 C138 78 152 62 170 50 L192 68 C176 78 162 92 152 110 Z"/><path fill="currentColor" stroke="none" d="M171 47 C179 38 198 42 208 50 C217 57 220 67 212 72 C205 77 194 74 186 68 C177 61 166 55 171 47 Z"/><path fill="currentColor" stroke="none" d="M175 45 L171 27 L183 39 Z"/><path fill="currentColor" stroke="none" d="M185 42 L191 26 L196 45 Z"/><path d="M170 54 C178 55 182 60 184 67" stroke-width="5"/></g></svg></span>
+        </div>
         <div style="display:flex;gap:8px">
           <button class="themetog" id="yenile" onclick="guncelle()">⟳ Güncelle</button>
           <button class="themetog" id="themetog" onclick="toggleTheme()">Tema</button>
@@ -285,8 +331,8 @@ function initFromData(){
 }
 
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const VLABEL = {KUM:'Kumcu', CIM:'Çimci', DENGELI:'Dengeli', YOK:'—'};
-const VCLS = {KUM:'b-kum', CIM:'b-cim', DENGELI:'b-dengeli', YOK:'b-yok'};
+const VLABEL = {KUM:'Kumcu', CIM:'Çimci', SENT:'Sentetikçi', DENGELI:'Dengeli', YOK:'—'};
+const VCLS = {KUM:'b-kum', CIM:'b-cim', SENT:'b-dengeli', DENGELI:'b-dengeli', YOK:'b-yok'};
 
 function temaUygula(t, kaydet){
   t = (t === 'light') ? 'light' : 'dark';
@@ -335,7 +381,7 @@ function renderSub(){
     + (DATA.__api__ === false
         ? ' · site saatlik güncellenir'
         : ((DATA.Bilgi && !DATA.Uyari) ? ` · ⓘ ${DATA.Bilgi}` : ''))
-    + ' · sürüm 24.11-4';
+    + ' · sürüm 30.11-1';
 }
 
 function gunAdi(tr){ const p=String(tr||'').split(/[./]/); if(p.length<3) return ''; const dt=new Date(Number(p[2]),Number(p[1])-1,Number(p[0])); if(isNaN(dt)) return ''; const g=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi']; return ' ('+g[dt.getDay()]+')'; }
@@ -507,7 +553,7 @@ async function istatistikHesapla(kodu){
       const s=await r.json();
       if(s.Hazirlaniyor){ await new Promise(function(z){ setTimeout(z,7000); }); continue; }
       if(s.Hata) throw new Error(s.Hata);
-      race.Istatistik=s; OPEN_STATS[String(kodu)]=true; hideBanner(); render(); return;
+      race.Istatistik=s; OPEN_STATS[String(kodu)]=true; hideBanner(); renderKeep(); return;
     }catch(e){
       const m=((e&&e.message)||'hata');
       // Statik yayında istenen dosya olmayabilir (404/503). Kademeli geri düş:
@@ -526,7 +572,7 @@ async function istatistikHesapla(kodu){
             if(r2.ok){
               const s2=await r2.json();
               if(s2 && !s2.Hata && !s2.Hazirlaniyor){
-                race.Istatistik=s2; OPEN_STATS[String(kodu)]=true; hideBanner(); render();
+                race.Istatistik=s2; OPEN_STATS[String(kodu)]=true; hideBanner(); renderKeep();
                 ensureBanner().innerHTML='<span class="mut">'+esc(a.not)+'</span>';
                 setTimeout(function(){ try{ hideBanner(); }catch(_){} }, 5000);
                 return;
@@ -556,13 +602,13 @@ async function analizYukle(kodu){
     Object.assign(race, res);
     await jokeySiraDoldur(race);
     hideBanner();
-    render();
+    renderKeep();
   }catch(e){
     // Analiz dosyası yoksa (statik yayın) koşuyu eldeki veriyle göster; kırmızı hata verme
     await jokeySiraDoldur(race);
     const m=((e&&e.message)||'hata');
     if(/HTTP (404|503)/.test(m) || (race.JokeySira||[]).length || race.__detay){
-      hideBanner(); render();
+      hideBanner(); renderKeep();
     } else {
       showError('Ayrıntılı analiz alınamadı ('+m+').', iso);
     }
@@ -634,7 +680,7 @@ function renderScope(){
 
 function renderRaceChips(){
   const el=document.getElementById('racechips'); if(!el) return; el.innerHTML='';
-  const jump=(idx,txt)=>{ const b=document.createElement('button'); b.className='racechip'; b.textContent=txt; b.onclick=()=>{ const t=document.getElementById('r'+idx); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); }; el.appendChild(b); };
+  const jump=(idx,txt)=>{ const b=document.createElement('button'); b.className='racechip'; b.textContent=txt; b.onclick=()=>{ const t=document.getElementById('r'+idx); if(t){ t.scrollIntoView({behavior:'smooth',block:'start'}); const k=t.getAttribute('data-kosu'); if(k) otoAnaliz(k); } }; el.appendChild(b); };
   if(cityIdx<0){
     let gi=0;
     (currentDay().Sehirler||[]).forEach(c=>{
@@ -750,9 +796,29 @@ function secJokey(name, ci){
   render();
   if(SEC_JOKEY){
     setTimeout(function(){
-      const h=document.querySelector('.jokey-hit');
-      const m=h ? h.closest('section.race') : null;
-      if(m) m.scrollIntoView({behavior:'smooth',block:'center'});
+      // Secili jokeyin kosularini, once secili sehrin kartlarinda ara.
+      var hits=Array.prototype.slice.call(document.querySelectorAll('.jokey-hit'));
+      var hedefSehir = null;
+      if(typeof ci==='number' && ci>=0){
+        var gun = currentDay();
+        if(gun && gun.Sehirler && gun.Sehirler[ci] && gun.Sehirler[ci].SehirId!=null){
+          hedefSehir = String(gun.Sehirler[ci].SehirId);
+        }
+      }
+      if(hedefSehir){
+        var filtre=hits.filter(function(x){ var s=x.closest('section.race'); return s && s.getAttribute('data-sehirid')===hedefSehir; });
+        if(filtre.length) hits=filtre;
+      }
+      var h=hits[0];
+      var sec=h ? h.closest('section.race') : null;
+      if(!sec) return;
+      var govde=sec.querySelector('.race-b');
+      if(govde && getComputedStyle(govde).display==='none'){
+        try{ toggleRace(sec.id); }catch(e){}
+      }
+      setTimeout(function(){
+        try{ sec.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){ sec.scrollIntoView(); }
+      }, 60);
     }, 80);
   }
 }
@@ -800,7 +866,7 @@ function renderSideJockey(){
         }
         return a.tam.localeCompare(b.tam,'tr');
       });
-      const sbtn=(k,l)=>`<span data-s="${k}" style="cursor:pointer;padding:3px 8px;border:1px solid #2a3140;border-radius:7px;font-size:11.5px;${JK_SIRA===k?'background:#4f8cff;border-color:#4f8cff;color:#fff':''}">${l}</span>`;
+      const sbtn=(k,l)=>`<span data-s="${k}" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${JK_SIRA===k?'background:var(--sel);border-color:var(--sel);color:#041c17;font-weight:700':''}">${l}</span>`;
       const ci=(currentDay().Sehirler||[]).indexOf(city);
       // Bu hipodromda TJK jokey istatistigi yoksa (yurt disi) 15 satir "—" yerine tek not
       if(!arr.length){
@@ -848,26 +914,92 @@ function jockeyWinsOf(race, jid){
 function jockeyInfoOf(race, jid){
   return (race.JokeySira||[]).find(x=>String(x.JokeyId)===String(jid)) || null;
 }
+// Hipodromun TJK jokey tablosu: bellege alinir, her kosuda tekrar istenmez.
+const JK_TAB={}, JK_DENENDI={};
+async function jokeyTablo(sehirId){
+  const k=String(sehirId)+'|'+DONEM;
+  if(JK_TAB[k]) return JK_TAB[k];
+  if(JK_DENENDI[k]) return [];
+  JK_DENENDI[k]=true;
+  try{
+    const r=await fetch('/api/jokeyler?sehir='+encodeURIComponent(sehirId)+'&yil='+encodeURIComponent(DONEM)+'&_='+Date.now(), { cache:'no-store' });
+    if(!r.ok) return [];
+    const d=await r.json(); JK_TAB[k]=d.Jokeyler||[];
+    return JK_TAB[k];
+  }catch(e){ return []; }
+}
+function jokeySatirlari(race, tab){
+  const seen={}, arr=[];
+  (race.Atlar||[]).forEach(h=>{
+    const jid=String(h.JokeyId||'');
+    if(!jid || jid==='0' || seen[jid]) return; seen[jid]=1;
+    const t=tab.find(x=>String(x.JokeyId)===jid) || tab.find(x=>jEsles(x.Jokey, h.Jokey));
+    arr.push({ Jokey:h.Jokey, JokeyTam:h.JokeyTam, JokeyId:h.JokeyId, At:h.At,
+      Birincilik:t?t.D1:null, Kosu:t?t.Kosu:null, Galibiyet:t?t.P1:null, Ilk5:t?t.Ilk5:null });
+  });
+  arr.sort((a,b)=>{ const A=(a.Birincilik==null?-1:a.Birincilik), B=(b.Birincilik==null?-1:b.Birincilik); return B-A; });
+  return arr;
+}
+// Gun verisi hizli modda jokey siralamsi icermez; tum kosular icin bir kez doldur.
+let JK_DOLDUR=false;
+async function tumJokeyleriDoldur(){
+  if(JK_DOLDUR) return;
+  JK_DOLDUR=true;
+  let degisti=false;
+  try{
+    const gun=currentDay()||{};
+    const iller=(gun.Sehirler||[]).filter(c=>(c.Kosular||[]).some(r=>!(r.JokeySira||[]).length && String(r.KosuKodu||'').charAt(0)!=='-'));
+    let sira=0;
+    const isci=async()=>{
+      while(sira<iller.length){
+        const c=iller[sira++];
+        try{
+          const tab=await jokeyTablo(c.SehirId);
+          if(!tab.length) continue;
+          (c.Kosular||[]).forEach(r=>{
+            if((r.JokeySira||[]).length) return;
+            if(String(r.KosuKodu||'').charAt(0)==='-') { r.JokeySira=[]; return; }
+            r.JokeySira=jokeySatirlari(r,tab);
+            degisti=true;
+          });
+        }catch(e){}
+      }
+    };
+    await Promise.all([isci(),isci(),isci()]);
+  }finally{
+    JK_DOLDUR=false;
+    if(degisti) try{ yerindeJokeyPanelleri(); }catch(e){}
+  }
+}
+// Sayfayi bastan cizmeden (kaydirma konumu bozulmasin) dolu jokey panellerini
+// var olan kosu kartlarinin icine yerinde ekle.
+function yerindeJokeyPanelleri(){
+  const secs=document.querySelectorAll('#app section.race');
+  const list=[];
+  if(cityIdx<0){
+    (currentDay().Sehirler||[]).forEach(c=>{ if(!c.Kosular||!c.Kosular.length) return; c.Kosular.forEach(r=>list.push(r)); });
+  }else{
+    const c=currentCity(); if(c) (c.Kosular||[]).forEach(r=>list.push(r));
+  }
+  if(secs.length!==list.length) return;
+  list.forEach((r,i)=>{
+    if(!(r.JokeySira||[]).length) return;
+    const sec=secs[i];
+    if(sec.querySelector('.panels')) return;
+    const b=sec.querySelector('.btn-stats'); if(!b) return;
+    const html=panelJockey(r); if(!html) return;
+    const d=document.createElement('div'); d.className='panels'; d.innerHTML=html;
+    b.parentNode.insertBefore(d,b);
+  });
+}
 // Analizde JokeySira bos geldiyse (hizli gun verisi) hipodromun TJK jokey tablosundan doldur.
 async function jokeySiraDoldur(race){
   if(!race || (race.JokeySira||[]).length) return;
-  if(String(race.KosuKodu||'').charAt(0)==='-') return;   // yurt disi: TJK istatistigi yok
+  if(String(race.KosuKodu||'').charAt(0)==='-') return;
   if(!race.SehirId) return;
-  try{
-    const r=await fetch('/api/jokeyler?sehir='+encodeURIComponent(race.SehirId)+'&yil='+encodeURIComponent(DONEM)+'&_='+Date.now(), { cache:'no-store' });
-    if(!r.ok) return;
-    const d=await r.json(); const tab=d.Jokeyler||[]; if(!tab.length) return;
-    const seen={}; const arr=[];
-    (race.Atlar||[]).forEach(h=>{
-      const jid=String(h.JokeyId||'');
-      if(!jid || jid==='0' || seen[jid]) return; seen[jid]=1;
-      const t=tab.find(x=>String(x.JokeyId)===jid) || tab.find(x=>jEsles(x.Jokey, h.Jokey));
-      arr.push({ Jokey:h.Jokey, JokeyTam:h.JokeyTam, JokeyId:h.JokeyId, At:h.At,
-        Birincilik:t?t.D1:null, Kosu:t?t.Kosu:null, Galibiyet:t?t.P1:null, Ilk5:t?t.Ilk5:null });
-    });
-    arr.sort((a,b)=>{ const A=(a.Birincilik==null?-1:a.Birincilik), B=(b.Birincilik==null?-1:b.Birincilik); return B-A; });
-    race.JokeySira=arr;
-  }catch(e){}
+  const tab=await jokeyTablo(race.SehirId);
+  if(!tab.length) return;
+  race.JokeySira=jokeySatirlari(race,tab);
 }
 
 function mesafeBadge(race, atId){
@@ -889,29 +1021,44 @@ function mesafeBadge(race, atId){
     const title = 'Bu mesafedeki son koşu'+(x.SonTarih?' ('+x.SonTarih+')':'')+': '+t+(x.SonSira!=null?' · '+x.SonSira+'.':'')+
       (x.SonSehir?' · '+x.SonSehir:'')+(same?' (bu il)':' (başka il)')+
       ' · '+x.Kosu+' koşu / '+x.Birinci+' birinci';
-    return `<span class="mtime" title="${esc(title)}">${esc(t)}</span> ${yer}${pist?' <span class="mtrk">'+pist+'</span>':''}`;
+    const kazan = (x.Birinci>0) ? ` <span class="ok" title="Bu mesafede ${x.Birinci} birincilik"><b>${x.Birinci}</b>/${x.Kosu}</span>` : '';
+    return `<span class="mtime" title="${esc(title)}">${esc(t)}</span> ${yer}${pist?' <span class="mtrk">'+pist+'</span>':''}${kazan}`;
   }
   if(x.Kosu>0) return `<span class="${x.Birinci>0?'ok':'mut'}"><b>${x.Kosu}</b>/${x.Birinci}</span>`;
-  if(x.YakinKosu>0) return `<span class="small">≈${x.YakinMesafe} · ${x.YakinKosu}/${x.YakinBirinci}</span>`;
+  if(x.YakinKosu>0) return `<span class="${x.YakinBirinci>0?'ok':'small'}">≈${x.YakinMesafe} · <b>${x.YakinBirinci}</b>/${x.YakinKosu}</span>`;
   if(x.IlkKez) return `<span class="badge b-yok">ilk</span>`;
   return '—';
 }
 function panelMesafe(race){
   const m = race.MesafeKayit;
   if(!m) return '';
-  let rows='';
+  let liste=[], anlamli=false;
   (race.Atlar||[]).forEach(h=>{
     const x=m[h.AtId]; if(!x) return;
+    // Tam mesafe birinciligi varsa o; yoksa ±100 m (yakin) birinciligi.
+    const tam = (x.Kosu>0 && x.Birinci>0);
+    const b = (x.Kosu>0) ? (x.Birinci||0) : (x.YakinKosu>0 ? (x.YakinBirinci||0) : 0);
+    const k = (x.Kosu>0) ? x.Kosu : (x.YakinKosu>0 ? x.YakinKosu : 0);
     let txt;
-    if(x.Kosu>0) txt=`${x.Mesafe} m · ${x.Birinci} birinci / ${x.Kosu} koşu`;
-    else if(x.YakinKosu>0) txt=`${x.Mesafe} m'de koşu yok · en yakın ${x.YakinMesafe} m · ${x.YakinBirinci} birinci / ${x.YakinKosu} koşu`;
-    else if(x.IlkKez) txt=`${x.Mesafe} m (ve ±100 m) ilk kez`;
+    if(x.Kosu>0){ txt=`${x.Mesafe} m · ${x.Birinci} birinci / ${x.Kosu} koşu`; anlamli=true; }
+    else if(x.YakinKosu>0){ txt=`${x.Mesafe} m'de koşu yok · en yakın ${x.YakinMesafe} m · ${x.YakinBirinci} birinci / ${x.YakinKosu} koşu (±100 m)`; anlamli=true; }
+    else if(x.IlkKez){ txt=`${x.Mesafe} m (ve ±100 m) ilk kez`; anlamli=true; }
     else txt='mesafe geçmişi yok';
-    rows+=`<div class="rank"><span>${esc(h.At)}<div class="small">${esc(txt)}</div></span><span class="small">${x.Gecmis} koşu</span></div>`;
+    liste.push({At:h.At, txt:txt, b:b, k:k, tam:tam, gecmis:(x.Gecmis||0)});
   });
-  if(!rows) return '';
-  return `<details class="panel pmes"><summary><h4>Mesafe karnesi — ${race.Mesafe} m</h4></summary>${rows}
-    <div class="note">Kosu/birinci = bu mesafedeki geçmiş; "≈" en yakın (±100 m) mesafe. İlk kez koşuyorsa orijin öne çıkar.</div></details>`;
+  if(!liste.length) return '';
+  if(!anlamli && !race.__detay) return '';
+  // Once bu mesafede birinciligi olanlar; birincilik sayisina gore.
+  liste.sort((a,b)=> (b.b-a.b) || (b.k-a.k) || String(a.At).localeCompare(String(b.At),'tr'));
+  let rows='';
+  liste.forEach(x=>{
+    const sayi = x.b>0
+      ? `<span class="ok"><b>${x.b}</b> bir. / ${x.k} koşu${x.tam?'':' (±100 m)'}</span>`
+      : `<span class="small">${x.k>0?(x.k+' koşu'):(x.gecmis+' koşu')}</span>`;
+    rows+=`<div class="rank"><span>${esc(x.At)}<div class="small">${esc(x.txt)}</div></span><span>${sayi}</span></div>`;
+  });
+  return `<div class="panel pmes"><h4>Mesafe karnesi — ${race.Mesafe} m</h4>${rows}
+    <div class="note">Bu mesafede (veya ±100 m yakın mesafede) birinciliği olanlar yeşil ve üstte. Koşu/birinci = geçmiş; "≈" en yakın (±100 m) mesafe.</div></div>`;
 }
 function gnyKisa(h){
   if(!h || h.Gny==null || String(h.Gny).trim()==='') return '';
@@ -920,7 +1067,11 @@ function gnyKisa(h){
 }
 function gunSonucCiz(zorla){
   const p=document.getElementById('gunSonucPanel'); if(!p) return;
-  if(!zorla){ p.hidden=!p.hidden; if(p.hidden) return; }
+  if(!zorla){
+    p.hidden=!p.hidden;
+    if(p.hidden) return;
+    try{ p.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){ p.scrollIntoView(); }
+  }
   const d=currentDay()||{};
   let h='';
   (d.Sehirler||[]).forEach((c,ci)=>{
@@ -933,7 +1084,10 @@ function gunSonucCiz(zorla){
         .sort((a,b)=>parseInt(a.Sonuc,10)-parseInt(b.Sonuc,10)).slice(0,4);
       if(!fin.length) return;
       sat += `<div class="grow"><b>${esc(r.KosuNo)}. Koşu</b> <span class="mut">${esc(r.Saat||'')}</span>`+
-        `<div class="gat">`+fin.map((x,i)=>`<span><b>${i+1}.</b> ${esc(x.At)} <span class="mut">${esc(x.Jokey||'')}</span> ${gnyKisa(x)}</span>`).join('')+`</div></div>`;
+        `<div class="gat">`+fin.map((x,i)=>{
+          const win=i===0;
+          return `<span class="gres${win?' win':''}"><b>${i+1}.</b> <span class="gad">${esc(x.At)}</span> <span class="gjk">${esc(x.Jokey||'')}</span> ${gnyKisa(x)}</span>`;
+        }).join('')+`</div></div>`;
     });
     if(!sat) return;
     h+=`<h3>${esc(kisaYer(c.Ad))}</h3>`+sat;
@@ -968,9 +1122,14 @@ function horseTable(race){
     const jic = `${esc(h.Jokey)}${w!=null?` <span class="small">(${w}${yz})</span>`:''}`;
     const jtxt = jokeyVurgu(h) ? `<span class="jokey-hit">${jic}</span>` : jic;
     const orijin = [h.Baba,h.Anne].filter(Boolean).join(' – ');
+    const hh = (race.IkiliGecme && race.IkiliGecme.Liste)
+      ? race.IkiliGecme.Liste.find(x=>String(x.AtId)===String(h.AtId)) : null;
+    const hhTxt = (hh && Array.isArray(hh.Gectikleri) && Array.isArray(hh.Karsilasmadiklari))
+      ? ` <span class="rak-mini" title="Daha önce geçtiği / hiç karşılaşmadığı rakip sayısı"><span class="ok">${hh.Gectikleri.length} geçti</span> · ${hh.Karsilasmadiklari.length} hiç</span>`
+      : '';
     rows += `<tr${jokeySecili(h)?' class="jokey-row"':''}>
       <td class="num">${esc(h.Sira)}</td>
-      <td class="name">${esc(h.At)}<div class="at-mini" onclick="this.classList.toggle('acik')" title="Dokun: mesafe ve orijin">M: ${mesafeBadge(race,h.AtId)} · ${esc(orijin)||'—'}</div></td>
+      <td class="name"><span class="at-ad">${esc(h.At)}</span>${hhTxt}<div class="at-mini" onclick="this.classList.toggle('acik')" title="Dokun: mesafe ve orijin">M: ${mesafeBadge(race,h.AtId)} · ${esc(orijin)||'—'}</div></td>
       <td>${jtxt}</td>
       <td class="num hide-s">${esc(h.Yas)}</td>
       <td class="num">${esc(h.KiloText)}</td>
@@ -1015,26 +1174,76 @@ function panelSelection(race){
   return `<div class="panel"><h4>Seçim (sinyal özeti)</h4>${onc}${fk}${rows}
     <div class="note">Ağırlıklar: ${esc(S.Agirliklar||'')}. Hedef: 1. seçim favori adayı, 2-3 plase. F=form, P=pist, M=mesafe, HP=tip/handikap, J=bu ilde jokey, İ=idman, 2=ikili geçme. Yatırım tavsiyesi değildir.</div></div>`;
 }
+let JK_RACE_SIRA={};   // kosu kodu -> 'D1' (birincilik sayisi) | 'PCT' (galibiyet %)
+function jokeyOran(j){
+  return (j.Galibiyet!=null)?j.Galibiyet:((j.Birincilik!=null&&j.Kosu>0)?Math.round(100*j.Birincilik/j.Kosu):null);
+}
+function jkPanelSirala(kosu, mod){
+  try{
+    JK_RACE_SIRA[String(kosu)]=mod;
+    let bul=null;
+    (currentDay().Sehirler||[]).forEach(c=>(c.Kosular||[]).forEach(r=>{ if(String(r.KosuKodu)===String(kosu)) bul=r; }));
+    if(!bul) return;
+    const res=document.getElementById('jkpan-'+String(kosu));
+    if(!res) return;
+    const tmp=document.createElement('div'); tmp.innerHTML=panelJockey(bul);
+    if(tmp.firstElementChild) res.outerHTML=tmp.firstElementChild.outerHTML;
+  }catch(e){}
+}
 function panelJockey(race){
-  const arr=race.JokeySira||[];
+  const arr=(race.JokeySira||[]).slice();
   const yd=String(race.KosuKodu||'').charAt(0)==='-' || !!race.Yabanci;
+  // Ayrintili analiz yuklenmeden bu paneli bos kutU olarak gosterme.
+  if(!arr.length && !race.__detay) return '';
   if(!arr.length) return `<div class="panel"><h4>Jokey başarısı</h4><div class="small">${yd?'Yurt dışı koşu — TJK bu hipodrom için jokey istatistiği yayınlamıyor.':'Veri yok (TJK jokey tablosu alınamadı).'}</div></div>`;
+  const mod=JK_RACE_SIRA[String(race.KosuKodu)]||'D1';
+  arr.sort((a,b)=>{
+    if(mod==='PCT'){
+      const A=(jokeyOran(a)==null?-1:jokeyOran(a)), B=(jokeyOran(b)==null?-1:jokeyOran(b));
+      if(B!==A) return B-A;
+    } else {
+      const A=(a.Birincilik==null?-1:a.Birincilik), B=(b.Birincilik==null?-1:b.Birincilik);
+      if(B!==A) return B-A;
+    }
+    return String(a.Jokey||'').localeCompare(String(b.Jokey||''),'tr');
+  });
+  const kk=esc(race.KosuKodu);
+  const sbtn=(k,l)=>`<span class="jk-sirala" onclick="jkPanelSirala('${kk}','${k}')" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${mod===k?'background:var(--sel);border-color:var(--sel);color:#041c17;font-weight:700':''}">${l}</span>`;
+  const btnlar=`<div style="display:flex;gap:6px;align-items:center;margin:2px 0 7px">${sbtn('D1','1. sayısı')}${sbtn('PCT','galibiyet %')}</div>`;
   let rows='';
   arr.forEach((j,i)=>{
     const kosu=(j.Kosu!=null)?`${j.Kosu} koşu`:'';
-    const yuz=(j.Galibiyet!=null)?`%${j.Galibiyet} galibiyet`:(j.Ilk5!=null?`%${j.Ilk5} ilk5`:'');
+    const oran=jokeyOran(j);
+    const yuz=(oran!=null)?`%${oran} galibiyet`:(j.Ilk5!=null?`%${j.Ilk5} ilk5`:'');
     const alt=[kosu,yuz].filter(Boolean).join(' · ');
-    rows+=`<div class="rank"><span><b>${i+1}.</b> ${esc(j.Jokey)} <span class="small">(${esc(j.At)})</span>${alt?`<div class="small">${alt}</div>`:''}</span><span><b>${j.Birincilik==null?'—':j.Birincilik}</b> <span class="small">bir.</span></span></div>`;
+    const sag=`<b>${j.Birincilik==null?'—':j.Birincilik}</b> <span class="small">bir.${oran!=null?' · %'+oran:' yok'}</span>`;
+    rows+=`<div class="rank"><span><b>${i+1}.</b> ${esc(j.Jokey)} <span class="small">(${esc(j.At)})</span>${alt?`<div class="small">${alt}</div>`:''}</span><span>${sag}</span></div>`;
   });
-  return `<div class="panel"><h4>Jokey başarısı — ${DONEM}, bu hipodrom</h4>${rows}<div class="note">Koşu/galibiyet = jokeyin bu hipodromdaki sezon toplamı (TJK).</div></div>`;
+  return `<div class="panel" id="jkpan-${kk}"><h4>Jokey başarısı — ${DONEM}, bu hipodrom</h4>${btnlar}${rows}<div class="note">Koşu/galibiyet = jokeyin bu hipodromdaki sezon toplamı (TJK); % = birincilik yüzdesi. “1. sayısı” / “galibiyet %” ile sırala.</div></div>`;
 }
 function panelH2H(race){
   const h=race.IkiliGecme;
-  if(!h||!h.Liste||!h.Liste.length) return `<div class="panel"><h4>Rakiplerini geçme</h4><div class="small">Veri yok</div></div>`;
+  if(!h||!h.Liste||!h.Liste.length) return `<div class="panel"><h4>Rakip geçmişi</h4><div class="small">Veri yok</div></div>`;
+  const numList=arr=>(arr||[]).map(r=>`<b title="${esc(r.At||'')}">${r.Sira!=null?esc(r.Sira):'?'}</b>`).join(', ');
   let rows='';
-  h.Liste.forEach((x,i)=>{ rows+=`<div class="rank"><span><b>${i+1}.</b> ${esc(x.At)}</span><span><span class="ok">+${x.Gecme}</span> / <span class="no">-${x.Gecilme}</span> <span class="small">(${x.Ortak} ortak)</span></span></div>`; });
+  h.Liste.forEach((x,i)=>{
+    const g=x.Gectikleri||[], gc=x.Gecildikleri||[], k=x.Karsilasmadiklari||[], b=x.Berabere||[], bl=x.Bilinmeyen||[];
+    let det='';
+    if(g.length) det+=`<div class="small"><span class="ok">Geçtiği (${g.length}):</span> ${numList(g)}</div>`;
+    if(gc.length) det+=`<div class="small"><span class="no">Geçildiği (${gc.length}):</span> ${numList(gc)}</div>`;
+    if(k.length) det+=`<div class="small mut">Hiç karşılaşmadığı (${k.length}): ${numList(k)}</div>`;
+    if(b.length) det+=`<div class="small mut">Eşit biten (${b.length}): ${numList(b)}</div>`;
+    if(bl.length) det+=`<div class="small mut">Geçmişi okunamadı (${bl.length}): ${numList(bl)}</div>`;
+    const no=(x.Sira!=null&&x.Sira!=='')?`<b>${esc(x.Sira)}</b> `:'';
+    rows+=`<div class="rank"><span>${no}${esc(x.At)}${det}</span><span><span class="ok">+${x.Gecme}</span> / <span class="no">-${x.Gecilme}</span> <span class="small">(${x.Ortak} rakip)</span></span></div>`;
+  });
   const best=h.EnCokGecen?`<div class="note star">★ En çok geçen: <b>${esc(h.EnCokGecen)}</b></div>`:`<div class="note">Ortak koşu az.</div>`;
-  return `<div class="panel"><h4>Rakiplerini geçme (ikili geçmiş)</h4>${rows}${best}</div>`;
+  const zengin=h.Liste.some(x=>Array.isArray(x.Gectikleri)||Array.isArray(x.Karsilasmadiklari));
+  const note=zengin
+    ? `Numaralar başlangıç numarasıdır (üzerine gelince at adı). "Geçtiği" = bu atın daha önce önde bitirdiği rakipler; "Hiç karşılaşmadığı" = ortak koşusu olmayanlar. + / - = kaç rakibi geçtiği / kaç rakibe geçildiği; (N rakip) = daha önce karşılaştığı farklı at sayısı.`
+    : `Bu kayıt eski biçimde: rakip listesi yok. + / - koşu bazında olabilir; "Ayrıntılı analizi yenile" ile güncelle.`;
+  return `<div class="panel"><h4>Rakip geçmişi — at at ayrım</h4>${rows}${best}
+    <div class="note">${note}</div></div>`;
 }
 function panelOrigin(race){
   let rows='';
@@ -1046,11 +1255,13 @@ function panelOrigin(race){
     let cnt='';
     if(s){
       const bugun = race.Pist;
-      const kum = `Kum: <b>${s.KumKosu}</b> koşu · <b>${s.KumBirinci}</b> birinci · ${s.KumIlkUc} ilk-3`;
-      const cim = `Çim: <b>${s.CimKosu}</b> koşu · <b>${s.CimBirinci}</b> birinci · ${s.CimIlkUc} ilk-3`;
-      cnt = (bugun==='Kum') ? `${kum} <span class="small">← bugün kum</span><br>${cim}`
-            : (bugun==='Çim') ? `${cim} <span class="small">← bugün çim</span><br>${kum}`
-            : `${kum}<br>${cim}`;
+      const kum = `Kum: <b>${s.KumKosu||0}</b> koşu · <b>${s.KumBirinci||0}</b> birinci · ${s.KumIlkUc||0} ilk-3`;
+      const cim = `Çim: <b>${s.CimKosu||0}</b> koşu · <b>${s.CimBirinci||0}</b> birinci · ${s.CimIlkUc||0} ilk-3`;
+      const sent = `Sentetik: <b>${s.SentKosu||0}</b> koşu · <b>${s.SentBirinci||0}</b> birinci · ${s.SentIlkUc||0} ilk-3`;
+      if(bugun==='Kum') cnt = `${kum} <span class="small">← bugün kum</span><br>${cim}<br>${sent}`;
+      else if(bugun==='Çim') cnt = `${cim} <span class="small">← bugün çim</span><br>${kum}<br>${sent}`;
+      else if(bugun==='Sentetik') cnt = `${sent} <span class="small">← bugün sentetik</span><br>${kum}<br>${cim}`;
+      else cnt = `${kum}<br>${cim}<br>${sent}`;
     }
     const bk = race.BabaKarnesi && race.BabaKarnesi[h.AtId];
     let baba='';
@@ -1088,24 +1299,66 @@ function panelCombo(race){
   });
   return `<div class="panel"><h4>Jokey–at geçmişi</h4>${rows}<div class="note">Jokeyin bu atla daha önceki binişleri (atın geçmiş koşularından). "İlk kez" = ikili geçmişi yok; 1-2 binişlik örnekler zayıftır.</div></div>`;
 }
+function idmanSn(t){
+  const s=String(t||'').trim();
+  const m=s.match(/(\d{1,2})\.(\d{2})\.(\d{2})/);
+  if(!m) return null;
+  return (+m[1])*60 + (+m[2]) + (+m[3])/100;
+}
 function panelWorkouts(race){
   const W=race.Idman||{}; const keys=Object.keys(W); if(!keys.length) return '';
-  let rows='';
+  const dist=parseInt(race.Mesafe,10)||null;
+  const ev=s=>kisaYer(s).toLocaleLowerCase('tr');
+  const evSehir=ev(race.Sehir||'');
+  const liste=[];
   (race.Atlar||[]).forEach(h=>{
     const w=W[h.AtId]; if(!w) return;
     const sn=w.Son||{}, en=w.EnIyi||{};
-    const parts=[];
-    Object.keys(sn).sort((a,b)=>b-a).forEach(k=>{
-      const iyi=en[k]&&en[k]!==sn[k]?` <span class="small">(en iyi ${esc(en[k])})</span>`:'';
-      parts.push(`${k}m ${esc(sn[k])}${iyi}`);
-    });
-    const yas = (w.Gun!=null) ? (w.Gun+' gün önce' + (w.Gun>30 ? ' — uzun ara' : (w.Gun<=14 ? ' · yakın' : ''))) : '';
-    const ust = [w.SonTarih, yas, w.Hip, w.Pist, w.Tur, w.Jokey].filter(Boolean).map(esc).join(' · ');
-    rows+=`<div class="rank"><span>${esc(h.At)}<div class="small">${ust}</div><div class="small">${parts.join(' · ')||'derece yok'}</div></span><span class="small">${w.Adet} idman</span></div>`;
+    const durum=String(w.Durum||'').trim();
+    // TJK idman durumu tek harf: R = rahat, Ç = çalışarak, HÇ = hızlı çalışarak.
+    const calis = /ç|calis/i.test(durum);
+    const rahat = /^r/i.test(durum);
+    const baskaSehir = w.Hip ? (ev(w.Hip)!==evSehir) : false;
+    const eski = (w.Gun!=null && w.Gun>30);
+    liste.push({At:h.At, sn:sn, en:en, durum:durum, calis:calis, rahat:rahat, baska:baskaSehir, eski:eski, gun:w.Gun, hip:w.Hip, adet:w.Adet, sonTarih:w.SonTarih, pist:w.Pist, tur:w.Tur, jokey:w.Jokey});
   });
-  if(!rows) return '';
+  if(!liste.length) return '';
+  // Kiyas mesafesi: en cok atin ayni mesafede idmani varsa onu sec (R = rahat sayilir);
+  // esitlikte kosu mesafesine en yakin olan.
+  const say={};
+  liste.forEach(x=>{ if(x.calis) return; Object.keys(x.sn).forEach(k=>{ say[k]=(say[k]||0)+1; }); });
+  let cmpKey=null, cmpSkor=-1;
+  Object.keys(say).forEach(k=>{
+    const fark = dist ? Math.abs(parseInt(k,10)-dist) : 0;
+    const skor = say[k]*10000 - fark;
+    if(skor>cmpSkor){ cmpSkor=skor; cmpKey=k; }
+  });
+  liste.forEach(x=>{ x.dk=cmpKey; x.sure=cmpKey?x.sn[cmpKey]:null; x.sn2=idmanSn(x.sure); });
+  // Ayni mesafede kosanlar arasinda en iyi derece (calisarak olanlar elenir)
+  let enIyi=null;
+  liste.forEach(x=>{ if(x.sn2!=null && !x.calis && (enIyi==null || x.sn2<enIyi.sn2)) enIyi=x; });
+  const enIyiAt = enIyi?enIyi.At:null;
+  let rows='';
+  liste.forEach(x=>{
+    const parts=[];
+    Object.keys(x.sn).sort((a,b)=>b-a).forEach(k=>{
+      const iyi=x.en[k]&&x.en[k]!==x.sn[k]?` <span class="small">(en iyi ${esc(x.en[k])})</span>`:'';
+      const vurgu = (x.dk===k) ? ' idm-dist':'';
+      parts.push(`<span class="${vurgu.trim()}">${k}m ${esc(x.sn[k])}${iyi}</span>`);
+    });
+    const yas = (x.gun!=null) ? (x.gun+' gün önce' + (x.gun>30 ? ' — eski' : (x.gun<=14 ? ' · yakın' : ''))) : '';
+    const ust = [x.sonTarih, yas, x.hip, x.pist, x.tur, x.jokey].filter(Boolean).map(esc).join(' · ');
+    const etiket=[];
+    if(x.calis) etiket.push('<span class="idm-ele">çalışarak — ele</span>');
+    else if(x.rahat) etiket.push('<span class="idm-ok">rahat</span>');
+    if(x.baska) etiket.push('<span class="idm-uyar">başka şehir</span>');
+    if(x.eski) etiket.push('<span class="idm-uyar">idman eski</span>');
+    if(x.At===enIyiAt) etiket.push('<span class="idm-en">★ en iyi idman</span>');
+    const cls=(x.At===enIyiAt)?' best':'';
+    rows+=`<div class="rank${cls}"><span>${esc(x.At)}<div class="small">${ust}</div><div class="small">${parts.join(' · ')||'derece yok'}</div>${etiket.length?'<div class="small">'+etiket.join(' ')+'</div>':''}</span><span class="small">${x.adet} idman</span></div>`;
+  });
   return `<div class="panel"><h4>Son idmanlar (antrenman)</h4>${rows}
-    <div class="note">TJK idman kayıtları: son galop/sprint tarihi, hipodrom, pist, idman jokeyi ve mesafe dereceleri. Derece küçükse daha hızlıdır; parantezdekiler atın o mesafedeki en iyi idman derecesidir. Form göstergesidir, tek başına yeterli değildir.</div></div>`;
+    <div class="note">"Çalışarak" yazan idman elenir (yanında çalıştırılmış; rahat galopla kıyaslanmaz). En iyi idman yeşil çerçeveli ve ★; "başka şehir" ve "eski" (30+ gün) uyarıdır. Karşılaştırma bu koşunun mesafesine en yakın (±200 m) idman derecesiyle yapılır; derece küçükse daha hızlıdır.</div></div>`;
 }
 function statsPanel(race){
   const s=race.Istatistik;
@@ -1122,7 +1375,7 @@ function statsPanel(race){
     ${statKontroller(race)}
     <div class="small" style="margin-bottom:8px">${esc(s.Tip)} · ${esc(s.Grup)} · ${s.MesafeBand?esc(s.MesafeBand)+' m · ':''}son ${s.Yil} yıl · ${s.KosuSayisi} koşu</div>
     <div class="kpi">
-      <div>Favori kazanma <b>${hasF&&s.FavoriKazanma!=null?'%'+s.FavoriKazanma:'—'}</b></div>
+      <div>Favori kazanma <b>${hasF&&s.FavoriKazanma!=null&&!(s.FavoriKazanma<=1&&(s.KosuSayisi||0)>=10)?'%'+s.FavoriKazanma:'—'}</b></div>
       <div>Sürpriz <b>${hasF&&s.SurprizOran!=null?'%'+s.SurprizOran:'—'}</b></div>
       <div>En yüksek HP kazandı <b>${hasF&&s.EnYuksekHpKazanma!=null?'%'+s.EnYuksekHpKazanma:'—'}</b></div>
       <div>Ort. sıklet <b>${sk?sk.Ortalama+' kg':'—'}</b> <span class="small">giren ${skg?skg.Ortalama+' kg':'—'}</span></div>
@@ -1203,6 +1456,47 @@ async function turIstatistik(id, tip, sehirId, sadi, opt, grup){
     body.innerHTML='<div class="small mut">İstatistik alınamadı ('+esc((e&&e.message)||'hata')+'). <a href="#" onclick="'+call('{}')+';return false">tekrar dene</a></div>';
   }
 }
+function secimOzet(race, rid){
+  const S=race.Secim; if(!S||!S.Onculer||!S.Onculer.length) return '';
+  const o=S.Onculer;
+  const fav=o[0];
+  const fl=(S.Liste||[]).find(x=>String(x.At)===String(fav.At));
+  const why=(fl&&fl.Neden&&fl.Neden.length)?`<span class="sb-why">neden: ${esc(fl.Neden.join(' · '))}</span>`:'';
+  return `<div class="secimbadge" onclick="toggleRace('${rid}')" title="Puan = form, pist, mesafe, HP, kilo, jokey, idman ve ikili geçmenin ağırlıklı bileşimi. Kıyas ve sinyal ayrıntısı aşağıdaki Seçim panelinde.">
+    <span class="mut" style="font-size:11px;font-weight:600">ÖNE ÇIKANLAR</span>
+    ${o.map((x,i)=>`<span class="sb2${i===0?' fav':''}"><b>${i===0?'★ ':(i+1)+'. '}${esc(x.At)}</b><span class="mut">${x.Puan}p</span></span>`).join('')}
+    ${why}</div>`;
+}
+function gecmisBakis(race, rid){
+  const s=race.Istatistik; if(!s||s.Hata) return '';
+  if((s.KosuSayisi||0)<10) return '';
+  const trn=v=>String(v).replace('.',',');
+  // Eski önbelleklerde kazanan ayrıştırması bozuk olabiliyor: 20+ koşuda favori %0
+  // ve sürpriz %100 görünüyorsa oran yanıltıcıdır; gösterme.
+  const favGuvenli = !(s.FavoriKazanma!=null && s.KosuSayisi>=10 && s.FavoriKazanma<=1);
+  const hpGuvenli = !(s.EnYuksekHpKazanma!=null && s.KosuSayisi>=10 && s.EnYuksekHpKazanma===0 && (s.KadroSayisi||0)>0);
+  const bits=[];
+  if(favGuvenli && s.FavoriKazanma!=null) bits.push(`favori %${trn(s.FavoriKazanma)}`);
+  if(favGuvenli && s.SurprizOran!=null) bits.push(`sürpriz %${trn(s.SurprizOran)}`);
+  if(hpGuvenli && s.EnYuksekHpKazanma!=null) bits.push(`en yüksek HP %${trn(s.EnYuksekHpKazanma)}`);
+  if(s.HafifKazanmaOran!=null) bits.push(`hafif at %${trn(s.HafifKazanmaOran)}`);
+  if(s.AgirKazanmaOran!=null) bits.push(`ağır at %${trn(s.AgirKazanmaOran)}`);
+  if(s.KazananGanyanOrt!=null) bits.push(`ort. ganyan ${trn(s.KazananGanyanOrt)}`);
+  if(s.BuyukGanyanOran!=null) bits.push(`10+ ganyan %${trn(s.BuyukGanyanOran)}`);
+  let okuma='';
+  const f=s.FavoriKazanma;
+  if(f!=null){
+    if(f>=45) okuma='favoriye güvenilir';
+    else if(f>=30) okuma='karışık — favori + plase';
+    else okuma='sürpriz eğilimli — favori tek başına yetmez';
+  }
+  const kume=[race.Tip,race.Grup,(s.MesafeBand? s.MesafeBand+' m':''),race.Pist].filter(Boolean).join(' · ');
+  return `<div class="gecmisbadge" onclick="toggleRace('${rid}')" title="Aynı tip/mesafe/pist koşularda son ${s.KosuSayisi} koşunun sonucu. Favori = AGF 1. sıradaki at. Sürpriz = favori kazanamayan koşu payı. Hafif/ağır = kazananın alan ortalama kilosuna göre durumu. Ort. ganyan = kazananların ortalama ganyanı.">
+    <span class="mut" style="font-size:11px;font-weight:600">GEÇMİŞ BAKIŞ</span>
+    <span class="mut">${s.KosuSayisi} koşu · ${esc(kume)}</span>
+    ${bits.map(t=>`<span class="gb">${esc(t)}</span>`).join('')}
+    ${okuma?`<b class="gb-ok">${esc(okuma)}</b>`:''}</div>`;
+}
 function raceCard(race, idx){
   const id='r'+idx;
   const pistCls=race.Pist==='Çim'?'cim':(race.Pist==='Kum'?'kum':'');
@@ -1224,7 +1518,7 @@ function raceCard(race, idx){
     const tam=String(tamAd(h.Jokey));
     return jUp(h.Jokey).replace(/[^A-Z0-9]/g,'')+' '+jUp(tam).replace(/[^A-Z0-9]/g,'')+' '+jUp(tam);
   }).join(' ');
-  return `<section class="${raceCls}" data-jk="${esc(jkAra)}" id="${id}">
+  return `<section class="${raceCls}" data-jk="${esc(jkAra)}" data-sehirid="${esc(race.SehirId||'')}" data-kosu="${esc(race.KosuKodu||'')}" id="${id}">
     <div class="race-h" onclick="toggleRace('${id}')">
       <span class="race-no">${esc(race.KosuNo)}. Koşu ${esc(race.Saat)}</span>
       <span class="chip">${esc(kisaYer(race.Sehir||''))}</span>
@@ -1241,6 +1535,8 @@ function raceCard(race, idx){
       <span class="sb-ad">Sonuç</span>
       ${ilk4.map((h,i)=>`<span class="sb-at"><b>${i+1}.</b> ${esc(h.At)}${gnyK(h)}</span>`).join('')}
     </div>`:''}
+    ${secimOzet(race,id)}
+    ${gecmisBakis(race,id)}
     <div class="race-b" id="${id}b"${(window.innerWidth<=700 && idx>0) ? ' style="display:none"' : ''}>
       <div id="${id}t" class="turstat" style="display:none"></div>
       ${panelProgram(race)}
@@ -1252,22 +1548,70 @@ function raceCard(race, idx){
         ${panelJockey(race)}
         ${panelH2H(race)}
         ${panelOrigin(race)}
-        ${panelMesafe(race)}
         ${panelConsensus(race)}
         ${panelForm(race)}
         ${panelCombo(race)}
         ${panelWorkouts(race)}
+        ${panelMesafe(race)}
       </div>`
         : ''}
       <button class="btn-stats" onclick="event.stopPropagation(); analizYukle('${esc(race.KosuKodu)}')">${hasAnalysis?'Ayrıntılı analizi yenile':'Ayrıntılı analizi yükle (jokey · kum/çim · ikili geçme · istatistik)'}</button>
-      <button class="btn-stats" onclick="event.stopPropagation(); var k='${esc(race.KosuKodu)}'; var e=document.getElementById('${id}s'); var sh=(e.style.display==='none'); e.style.display=sh?'block':'none'; OPEN_STATS[k]=sh;">İstatistik ▾</button>
+      <button class="btn-stats ikincil" onclick="event.stopPropagation(); var k='${esc(race.KosuKodu)}'; var e=document.getElementById('${id}s'); var sh=(e.style.display==='none'); e.style.display=sh?'block':'none'; OPEN_STATS[k]=sh;">İstatistik ▾</button>
       <div id="${id}s" style="display:${OPEN_STATS[String(race.KosuKodu)]?'block':'none'}">${statsPanel(race)}</div>
     </div>
   </section>`;
 }
+function renderKeep(){
+  const y=window.scrollY||window.pageYOffset||0;
+  render();
+  try{ window.scrollTo(0,y); }catch(e){}
+}
+// Acilan kosunun ayrintisini/istatistigini kendiliginden getir (tek tek tiklamayi azaltir).
+let OTO_KUYRUK=[], OTO_CAL=false, OTO_BASLADI=false;
+function otoAnaliz(k){
+  k=String(k||''); if(!k || OTO_KUYRUK.indexOf(k)>=0) return;
+  OTO_KUYRUK.push(k); otoIsle();
+}
+async function otoIsle(){
+  if(OTO_CAL) return; OTO_CAL=true;
+  while(OTO_KUYRUK.length){
+    const k=OTO_KUYRUK.shift();
+    try{
+      const r=findRace(k);
+      if(r && !r.Secim && !r.__detay){ await analizYukle(k); }
+      istatistikOto(k).catch(function(){});
+    }catch(e){}
+  }
+  OTO_CAL=false;
+}
+async function istatistikOto(k){
+  const race=findRace(k); if(!race || race.Istatistik) return;
+  const sel=race._statSel||{};
+  const gr2=(sel.grup!==undefined)?sel.grup:(race.Grup||'');
+  const ms2=(sel.mesafe!==undefined)?sel.mesafe:mBand(race.Mesafe);
+  const cn2=(sel.cins!==undefined)?sel.cins:raceCins(race);
+  const u='/api/istatistik?tip='+encodeURIComponent(race.Tip||'')+'&grup='+encodeURIComponent(gr2)+'&mesafe='+encodeURIComponent(ms2)+'&cins='+encodeURIComponent(cn2)+'&n=50&sehir=-1';
+  for(let i=0;i<4;i++){
+    try{
+      const r=await fetch(u,{cache:'no-store'});
+      if(!r.ok) return;
+      const s=await r.json();
+      if(s && !s.Hata && !s.Hazirlaniyor){ race.Istatistik=s; OPEN_STATS[String(k)]=true; renderKeep(); return; }
+      if(s && s.Hata) return;
+    }catch(e){ return; }
+    await new Promise(function(z){ setTimeout(z,10000); });
+    if(findRace(k)!==race) return;
+  }
+}
 function toggleRace(id){
   const e=document.getElementById(id+'b');
-  e.style.display = e.style.display==='none' ? 'block' : 'none';
+  const acik = e.style.display!=='none';
+  e.style.display = acik ? 'none' : 'block';
+  if(!acik){
+    const sec=document.getElementById(id);
+    const k=sec?sec.getAttribute('data-kosu'):'';
+    if(k) otoAnaliz(k);
+  }
 }
 
 function fitHeader(){
@@ -1279,7 +1623,17 @@ window.addEventListener('load', fitHeader);
 
 function render(){
   renderSub(); renderDateNav(); renderCities(); renderScope(); renderRaceChips(); renderSideJockey();
+  // Kosu altindaki "jokey basarisi" hizli veride bos gelir; bir kez arka planda doldur.
+  setTimeout(function(){ try{ tumJokeyleriDoldur(); }catch(e){} }, 30);
   requestAnimationFrame(fitHeader);
+  if(!OTO_BASLADI){
+    OTO_BASLADI=true;
+    setTimeout(function(){ try{
+      const sec=document.querySelector('section.race');
+      const k=sec?sec.getAttribute('data-kosu'):'';
+      if(k){ const r=findRace(k); if(r && !r.Secim && !r.__detay) otoAnaliz(k); }
+    }catch(e){} }, 6000);
+  }
   const gsp=document.getElementById('gunSonucPanel');
   if(gsp && !gsp.hidden) gunSonucCiz(true);
   const app=document.getElementById('app');
