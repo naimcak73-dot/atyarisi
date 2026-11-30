@@ -2,7 +2,7 @@
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Koşu Türleri — İstatistik</title>
 <style>
-:root{--bg:#0f1115;--card:#171a21;--line:#2a3140;--ink:#e8ecf1;--mut:#98a2b3;--acc:#4f8cff}
+:root{--bg:#0f1115;--card:#171a21;--line:#2a3140;--ink:#e8ecf1;--mut:#98a2b3;--acc:#e9edf2}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial;background:var(--bg);color:var(--ink);padding:14px}
 .wrap{max-width:1000px;margin:0 auto}a{color:var(--acc);text-decoration:none}
 h1{font-size:19px;margin:0 0 10px}h3{font-size:12px;color:var(--mut);margin:16px 0 8px;text-transform:uppercase;letter-spacing:.05em}
@@ -11,7 +11,7 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:200px;overflow:auto;padding:2px}
 .chip{display:inline-block;padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--ink);background:var(--card);cursor:pointer}
-.chip.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip.sel{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .chip .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#3ecf8e;margin-left:6px;vertical-align:middle}
 .chip .dot.no{background:#4a5262}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
@@ -20,18 +20,18 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 .bars{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .bar{display:grid;grid-template-columns:70px 1fr 56px;gap:8px;align-items:center;font-size:12.5px}
 .track{height:10px;background:#12151b;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.fill{display:block;height:100%;background:var(--acc)}.num{text-align:right}
+.fill{display:block;height:100%;background:var(--ink)}.num{text-align:right}
 .mut{color:var(--mut);font-size:12px}
 .tblwrap{overflow:auto;margin-top:6px}
 .tbl{width:100%;border-collapse:collapse;font-size:12px}
 .tbl th,.tbl td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 .tbl th{color:var(--mut);font-size:11px;text-transform:uppercase}
 .btn{display:inline-block;padding:6px 11px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--ink);cursor:pointer;background:var(--card)}
-.btn.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sel{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .spin{color:var(--mut);font-size:13px;padding:8px 0}
 .not{background:#12151b;border-left:3px solid var(--acc);border-radius:8px;padding:9px 12px;margin:10px 0;font-size:12.8px;line-height:1.55;color:#cfd6e2}
 .not b{color:var(--ink)}
-.backfab{position:fixed;top:10px;right:10px;z-index:20;background:var(--acc);color:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.backfab{position:fixed;top:10px;right:10px;z-index:20;background:var(--acc);color:#0f1115;border-radius:999px;padding:7px 12px;font-size:12.5px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 </style></head>
 <body><a class="backfab" href="./">&larr; Uygulama</a><div class="wrap">
 <p><a href="./">&larr; Uygulamaya dön</a> &nbsp;·&nbsp; <a href="jokeyler.html">Jokey başarısı ↗</a> &nbsp;·&nbsp; <a href="jokey-matris.html">Jokey × Hipodrom ↗</a></p>

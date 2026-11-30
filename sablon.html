@@ -13,12 +13,12 @@
 <style>
   :root{
     --bg:#0f1115; --card:#171a21; --card2:#1d222b; --ink:#e8ecf1; --muted:#98a2b3;
-    --line:#2a3140; --accent:#4f8cff; --sel:#18b39a; --good:#2fbf71; --warn:#f0a63c; --bad:#e0575b;
+    --line:#2a3140; --accent:#e9edf2; --sel:#e9edf2; --good:#2fbf71; --warn:#f0a63c; --bad:#e0575b;
     --kum:#8a5a2b; --cim:#2e7d32; --side:#12151b;
   }
   :root[data-theme="light"]{
     --bg:#f5f7fb; --card:#ffffff; --card2:#f0f3f8; --ink:#1c2430; --muted:#5b6676;
-    --line:#dfe5ee; --accent:#2f6fe0; --sel:#0f8f7c; --good:#128a4b; --warn:#b9781d; --bad:#c23b3f; --side:#ffffff;
+    --line:#dfe5ee; --accent:#1f2937; --sel:#1f2937; --good:#128a4b; --warn:#b9781d; --bad:#c23b3f; --side:#ffffff;
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
@@ -69,7 +69,7 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   .cityhead{font-size:16px;margin:18px 2px 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}
   .cities{display:flex;flex-wrap:wrap;gap:7px}
   .citybtn{padding:7px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;cursor:pointer;font-size:13px}
-  .citybtn.active{background:var(--sel);border-color:var(--sel);color:#041c17}
+  .citybtn.active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
   .racechip{display:block;width:100%;text-align:left;padding:6px 10px;margin:4px 0;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:12.5px}
   .racechip:hover{border-color:var(--accent)}
   .side .rank{padding:4px 0}
@@ -172,14 +172,14 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   .idm-dist{color:var(--warn);font-weight:700}
   .star{color:var(--warn)}
   .btn-stats{margin-top:14px;padding:9px 16px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;font-weight:600}
-  .btn-stats:hover{background:var(--accent);color:#fff}
+  .btn-stats:hover{background:var(--accent);color:var(--bg)}
   .btn-stats.ikincil{border-color:var(--line);color:var(--muted)}
-  .btn-stats.ikincil:hover{background:var(--card2);color:var(--text);border-color:var(--muted)}
+  .btn-stats.ikincil:hover{background:var(--card2);color:var(--ink);border-color:var(--muted)}
   .stats{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
   .bars{display:flex;flex-direction:column;gap:6px}
   .bar{display:grid;grid-template-columns:56px minmax(90px,1fr) 170px;align-items:center;gap:10px;font-size:12.5px}
   .bar .track{height:11px;background:var(--card2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
-  .bar .fill{display:block;height:100%;background:var(--sel);border-radius:6px;min-width:2px}
+  .bar .fill{display:block;height:100%;background:var(--ink);border-radius:6px;min-width:2px}
   .bar .num{white-space:nowrap;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
   .kpi{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
   .kpi div{font-size:13px}
@@ -866,7 +866,7 @@ function renderSideJockey(){
         }
         return a.tam.localeCompare(b.tam,'tr');
       });
-      const sbtn=(k,l)=>`<span data-s="${k}" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${JK_SIRA===k?'background:var(--sel);border-color:var(--sel);color:#041c17;font-weight:700':''}">${l}</span>`;
+      const sbtn=(k,l)=>`<span data-s="${k}" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${JK_SIRA===k?'background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700':''}">${l}</span>`;
       const ci=(currentDay().Sehirler||[]).indexOf(city);
       // Bu hipodromda TJK jokey istatistigi yoksa (yurt disi) 15 satir "—" yerine tek not
       if(!arr.length){
@@ -1208,7 +1208,7 @@ function panelJockey(race){
     return String(a.Jokey||'').localeCompare(String(b.Jokey||''),'tr');
   });
   const kk=esc(race.KosuKodu);
-  const sbtn=(k,l)=>`<span class="jk-sirala" onclick="jkPanelSirala('${kk}','${k}')" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${mod===k?'background:var(--sel);border-color:var(--sel);color:#041c17;font-weight:700':''}">${l}</span>`;
+  const sbtn=(k,l)=>`<span class="jk-sirala" onclick="jkPanelSirala('${kk}','${k}')" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${mod===k?'background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700':''}">${l}</span>`;
   const btnlar=`<div style="display:flex;gap:6px;align-items:center;margin:2px 0 7px">${sbtn('D1','1. sayısı')}${sbtn('PCT','galibiyet %')}</div>`;
   let rows='';
   arr.forEach((j,i)=>{
