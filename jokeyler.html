@@ -21,7 +21,10 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 .backfab{position:fixed;top:10px;right:10px;z-index:20;background:#e9edf2;color:#0f1115;border-radius:999px;padding:7px 12px;font-size:12.5px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 /* Telefon: 2./3./4./5. sütunlar gizlenir; Jokey, Koşu, 1., İlk5%, Galibiyet% kalır */
 @media(max-width:640px){
-  body{padding:10px}
+  body{padding:10px;height:auto;min-height:100dvh;overflow:auto;display:block}
+  .wrap{display:block;min-height:0}
+  .card{display:block;flex:none;min-height:0}
+  .tblwrap{overflow-x:auto;overflow-y:visible;max-height:none;-webkit-overflow-scrolling:touch}
   .tbl{font-size:12px}
   .tbl th,.tbl td{padding:6px 5px}
   .tbl th:nth-child(4),.tbl td:nth-child(4),
