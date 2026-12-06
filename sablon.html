@@ -439,7 +439,7 @@ function renderSub(){
     + (DATA.__api__ === false
         ? ' · site saatlik güncellenir'
         : ((DATA.Bilgi && !DATA.Uyari) ? ` · ⓘ ${DATA.Bilgi}` : ''))
-    + ' · sürüm 06.12-1';
+    + ' · sürüm 06.12-2';
 }
 
 function gunAdi(tr){ const p=String(tr||'').split(/[./]/); if(p.length<3) return ''; const dt=new Date(Number(p[2]),Number(p[1])-1,Number(p[0])); if(isNaN(dt)) return ''; const g=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi']; return ' ('+g[dt.getDay()]+')'; }
@@ -1521,7 +1521,7 @@ function secimOzet(race, rid){
   const fl=(S.Liste||[]).find(x=>String(x.At)===String(fav.At));
   const why=(fl&&fl.Neden&&fl.Neden.length)?`<span class="sb-why">neden: ${esc(fl.Neden.join(' · '))}</span>`:'';
   let pz='';
-  const mk=agfShareOf(race.Atlar||[]), md=modelDagilim(race);
+  const mk=piyasaShareOf(race.Atlar||[]), md=modelDagilim(race);
   if(mk.top && mk.share>0){
     const s=Math.round(mk.share*100);
     if(md){
@@ -1539,9 +1539,17 @@ function secimOzet(race, rid){
 }
 /* ================= ALTILI & TEK ÖNERİSİ ================= */
 var KUPON_NS={}, KUPON_ACIK=false;
-function agfShareOf(atlar){
+/* Piyasa gucu: canli ganyan %60 + AGF %40. Ganyan yoksa AGF, AGF yoksa ganyan. */
+function piyasaGucH(h){
+  var g=Number(h.Gny), a=Number(h.AgfPct);
+  var gv=(isFinite(g)&&g>1)?100/g:0;
+  var av=(isFinite(a)&&a>0)?a:0;
+  if(gv>0 && av>0) return gv*0.6+av*0.4;
+  return gv||av;
+}
+function piyasaShareOf(atlar){
   var sum=0, mx=-1, top=null;
-  (atlar||[]).forEach(function(h){ var v=Number(h.AgfPct); if(isFinite(v)&&v>0){ sum+=v; if(v>mx){ mx=v; top=h; } } });
+  (atlar||[]).forEach(function(h){ var v=piyasaGucH(h); if(v>0){ sum+=v; if(v>mx){ mx=v; top=h; } } });
   return {share:(top&&sum>0)?mx/sum:0, top:top, sum:sum};
 }
 function modelDagilim(race){
@@ -1556,11 +1564,11 @@ function modelDagilim(race){
 }
 function kuponLegHesap(race){
   var atlar=race.Atlar||[];
-  var mk=agfShareOf(atlar), md=modelDagilim(race), mm={};
+  var mk=piyasaShareOf(atlar), md=modelDagilim(race), mm={};
   if(md) md.forEach(function(x){ mm[String(x.At)]=x; });
   var hasMkt=mk.share>0, sum=mk.sum;
   var list=atlar.map(function(h){
-    var a=Number(h.AgfPct); a=(isFinite(a)&&a>0)?a:0;
+    var a=piyasaGucH(h);
     var share=hasMkt?(a/Math.max(sum,1)):0;
     var mp=(mm[String(h.At)]&&mm[String(h.At)].p)||0;
     return {h:h, at:String(h.At), no:h.Sira, share:share, p:mp, blend:hasMkt?(0.60*share+0.40*mp):mp};
