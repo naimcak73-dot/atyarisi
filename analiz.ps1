@@ -1368,6 +1368,7 @@ function Build-Selection($race, $surf, $dist, $idman, $stats, $form, $jockeyRank
         Liste = $res
         Onculer = $oncu
         FavoriKiyasi = $favNot
+        IkiliKural = 'v2'
         Agirliklar = 'Form .22, Pist .14, Mesafe .12, Tip/HP .12, Kilo .04, Jokey .13, Idman .08, Ikili .15'
     }
 
