@@ -439,7 +439,7 @@ function renderSub(){
     + (DATA.__api__ === false
         ? ' · site saatlik güncellenir'
         : ((DATA.Bilgi && !DATA.Uyari) ? ` · ⓘ ${DATA.Bilgi}` : ''))
-    + ' · sürüm 30.11-2';
+    + ' · sürüm 06.12-1';
 }
 
 function gunAdi(tr){ const p=String(tr||'').split(/[./]/); if(p.length<3) return ''; const dt=new Date(Number(p[2]),Number(p[1])-1,Number(p[0])); if(isNaN(dt)) return ''; const g=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi']; return ' ('+g[dt.getDay()]+')'; }
@@ -1571,10 +1571,10 @@ function kuponLegHesap(race){
   var uyum=!!(mk.top&&md&&String(md[0].At)===String(mk.top.At));
   var gec=(race.Istatistik&&isFinite(race.Istatistik.FavoriKazanma)&&(race.Istatistik.KosuSayisi||0)>=10)?Number(race.Istatistik.FavoriKazanma)/100:0.32;
   var conf=hasMkt?(0.62*mk.share+0.30*mpF+0.08*gec):(0.55*mpF+0.45*gec);
-  if(hasMkt&&!uyum) conf*=0.90;
+  if(hasMkt && md && !uyum) conf*=0.90;
   if(atlar.length>12) conf*=0.96;
   conf=Math.max(0,Math.min(0.95,conf));
-  return {race:race, list:list, hasMkt:hasMkt, share:mk.share, conf:conf, uyum:uyum, favAt:favAt, mpF:mpF, sir:sir, gec:gec, n:atlar.length};
+  return {race:race, list:list, hasMkt:hasMkt, hasModel:!!md, share:mk.share, conf:conf, uyum:uyum, favAt:favAt, mpF:mpF, sir:sir, gec:gec, n:atlar.length};
 }
 function kuponVarsayilanNs(legs){
   return legs.map(function(L){ return Math.max(1,Math.min(6,L.n,2)); });
@@ -1674,8 +1674,8 @@ function kuponCiz(){
       var ad=S.sel[0]?(S.sel[0].no?S.sel[0].no+'-':'')+S.sel[0].at:'—';
       return '<div class="tekRow"><span class="tn">'+sira+'. tek</span><b>'+(ix+1)+'. ayak · '+esc(ad)+'</b>'+
         '<span class="'+cl+'">'+(L.hasMkt?'güven %'+Math.round(L.conf*100):'model %'+Math.round(L.mpF*100))+'</span>'+
-        '<span class="small mut">'+(L.hasMkt?'piyasa %'+Math.round(L.share*100)+' · model '+(L.sir||'?')+'. sıra · ':'')+L.n+' at · '+
-        (L.hasMkt?(L.uyum?'uyumlu':'ayrı'):'AGF yok')+' · '+sinif+'</span></div>';
+        '<span class="small mut">'+(L.hasMkt?('piyasa %'+Math.round(L.share*100)+' · '+(L.hasModel?('model '+L.sir+'. sıra'):'model yok')+' · '):'')+L.n+' at · '+
+        (L.hasMkt?(L.hasModel?(L.uyum?'uyumlu':'ayrı'):'model yüklenmedi'):'AGF yok')+' · '+sinif+'</span></div>';
     }
     var maliyet=comb*unit;
     var uyari=(butce>0 && maliyet>butce)?'<span class="uyari">bütçe aşıldı</span>':'';
