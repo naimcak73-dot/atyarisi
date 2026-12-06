@@ -259,6 +259,46 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
     .hlinks::-webkit-scrollbar{display:none}
     .hlinks a,.hlinks button{flex:0 0 auto;font-size:11.5px;padding:5px 9px;min-height:32px;white-space:nowrap}
   }
+  /* --- Altılı & tek önerisi --- */
+  .kuponWrap{border-bottom:1px solid var(--line);background:var(--card);scroll-margin-top:74px}
+  .kuponWrap .wrap{padding:12px 16px}
+  .kuponBas{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .kuponBas b{font-size:14px}
+  .kuponAy{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;font-size:12.5px;color:var(--muted)}
+  .kuponAy input{width:84px;padding:5px 8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;font-size:12.5px}
+  .kb{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--card2)}
+  .kb-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .kb-h b{font-size:13.5px}
+  .kb-btns{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+  .kb-btns button{padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:11.5px;cursor:pointer}
+  .kb-btns button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .kb-btns button.sel{background:var(--warn);color:#141414;border-color:var(--warn);font-weight:700}
+  .tekKart{margin-top:8px;border:1px solid rgba(240,166,60,.45);background:rgba(240,166,60,.08);border-radius:10px;padding:8px 10px}
+  .tekKart h5{margin:0 0 4px;font-size:11.5px;letter-spacing:.04em;color:var(--warn)}
+  .tekRow{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:3px 0;font-size:12.5px}
+  .tekRow .tn{font-weight:800;color:var(--warn);min-width:52px}
+  .tekRow .tg{font-weight:800;color:var(--good)}
+  .tekRow .tz{color:var(--bad);font-weight:700}
+  .kb table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+  .kb th,.kb td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left}
+  .kb td.num,.kb th.num{text-align:right}
+  .kb td{white-space:normal;overflow-wrap:anywhere}
+  .kb .tek-ayak{box-shadow:inset 3px 0 0 var(--warn)}
+  .kb-f{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12.5px}
+  .kb-f b{font-size:14px}
+  .kb-f button{padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:11.5px;cursor:pointer}
+  .kb .uyari{color:var(--warn)}
+  @media(max-width:700px){
+    .kuponWrap .wrap{padding:10px}
+    .kb-btns{margin-left:0}
+    .kb .tabloSar{overflow:auto}
+    .kb table{min-width:0;table-layout:fixed}
+    .kb th:first-child,.kb td:first-child{display:none}
+    .kb th:nth-child(2),.kb td:nth-child(2){width:44px}
+    .kb th:nth-child(4),.kb td:nth-child(4){width:32px}
+    .kb th:nth-child(5),.kb td:nth-child(5){width:56px}
+    .kb td{word-break:break-word}
+  }
 </style>
 </head>
 <body>
@@ -286,6 +326,7 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
         <a href="turler.html">Koşu türleri</a>
         <a href="jokeyler.html">Jokey başarısı</a>
         <a href="jokey-matris.html">Jokey × Hipodrom</a>
+        <button id="kuponBtn" type="button" onclick="kuponAc()" title="Günün koşularından altılı kuponu ve en güvenilir 2 tek atağı hazırlar">Altılı &amp; tek</button>
         <button id="gunSonucBtn" type="button" onclick="gunSonucCiz()">Günün sonuçları</button>
       </div>
     </div>
@@ -302,6 +343,19 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
 </div></header>
 
 <section id="gunSonucPanel" hidden></section>
+<section id="kuponPanel" class="kuponWrap" hidden><div class="wrap">
+  <div class="kuponBas">
+    <b>Altılı &amp; tek önerisi</b>
+    <span class="small mut" id="kuponAlt"></span>
+    <span style="margin-left:auto"><button class="themetog" type="button" onclick="kuponKapat()">Kapat ✕</button></span>
+  </div>
+  <div class="kuponAy">
+    <label>Birim fiyat <input id="kupUnit" type="number" min="0.1" step="0.5" value="1" oninput="kuponCiz()"> TL</label>
+    <label>Bütçe <input id="kupButce" type="number" min="1" step="50" value="300" oninput="kuponCiz()"> TL</label>
+    <span>Başlangıç her ayak 2 at. Zor ayakta 3-4'e çıkar; "Bütçeye göre" parayı en çok kapsam kazandıran ayaklara dağıtır. Kapsam = seçilen atların piyasa payı/model olasılığı toplamı; garanti değil.</span>
+  </div>
+  <div id="kuponIcerik"></div>
+</div></section>
 
 <div class="layout">
   <main id="app"></main>
@@ -1466,11 +1520,219 @@ function secimOzet(race, rid){
   const fav=o[0];
   const fl=(S.Liste||[]).find(x=>String(x.At)===String(fav.At));
   const why=(fl&&fl.Neden&&fl.Neden.length)?`<span class="sb-why">neden: ${esc(fl.Neden.join(' · '))}</span>`:'';
+  let pz='';
+  const mk=agfShareOf(race.Atlar||[]), md=modelDagilim(race);
+  if(mk.top && mk.share>0){
+    const s=Math.round(mk.share*100);
+    if(md){
+      const ix=md.findIndex(x=>String(x.At)===String(mk.top.At));
+      pz=`<span class="sb-why">Piyasa: ${esc(mk.top.At)} %${s} · model ${ix>=0?(ix+1)+'. sıra':'-'} ${ix===0?'(uyumlu)':'(ayrı)'}</span>`;
+    } else pz=`<span class="sb-why">Piyasa: ${esc(mk.top.At)} %${s}</span>`;
+    if(mk.share>=0.60 && md && String(md[0].At)===String(mk.top.At) && (race.Atlar||[]).length<=11){
+      pz+=`<span class="sb2 fav" title="Piyasa payı ≥%60, model aynı atı gösteriyor ve en fazla 11 at: tek at adayı">tek adayı</span>`;
+    }
+  }
   return `<div class="secimbadge" onclick="toggleRace('${rid}')" title="Puan = form, pist, mesafe, HP, kilo, jokey, idman ve ikili geçmenin ağırlıklı bileşimi. Kıyas ve sinyal ayrıntısı aşağıdaki Seçim panelinde.">
     <span class="mut" style="font-size:11px;font-weight:600">ÖNE ÇIKANLAR</span>
     ${o.map((x,i)=>`<span class="sb2${i===0?' fav':''}"><b>${i===0?'★ ':(i+1)+'. '}${esc(x.At)}</b><span class="mut">${x.Puan}p</span></span>`).join('')}
-    ${why}</div>`;
+    ${why}${pz}</div>`;
 }
+/* ================= ALTILI & TEK ÖNERİSİ ================= */
+var KUPON_NS={}, KUPON_ACIK=false;
+function agfShareOf(atlar){
+  var sum=0, mx=-1, top=null;
+  (atlar||[]).forEach(function(h){ var v=Number(h.AgfPct); if(isFinite(v)&&v>0){ sum+=v; if(v>mx){ mx=v; top=h; } } });
+  return {share:(top&&sum>0)?mx/sum:0, top:top, sum:sum};
+}
+function modelDagilim(race){
+  var lst=(race&&race.Secim&&race.Secim.Liste)||[], arr=[];
+  lst.forEach(function(x){ var p=Number(x.Puan); if(isFinite(p)) arr.push({At:String(x.At), Puan:p}); });
+  if(!arr.length) return null;
+  var mx=Math.max.apply(null, arr.map(function(x){ return x.Puan; })), sum=0;
+  arr.forEach(function(x){ x.p=Math.exp((x.Puan-mx)/6); sum+=x.p; });
+  arr.forEach(function(x){ x.p=x.p/sum; });
+  arr.sort(function(a,b){ return b.p-a.p; });
+  return arr;
+}
+function kuponLegHesap(race){
+  var atlar=race.Atlar||[];
+  var mk=agfShareOf(atlar), md=modelDagilim(race), mm={};
+  if(md) md.forEach(function(x){ mm[String(x.At)]=x; });
+  var hasMkt=mk.share>0, sum=mk.sum;
+  var list=atlar.map(function(h){
+    var a=Number(h.AgfPct); a=(isFinite(a)&&a>0)?a:0;
+    var share=hasMkt?(a/Math.max(sum,1)):0;
+    var mp=(mm[String(h.At)]&&mm[String(h.At)].p)||0;
+    return {h:h, at:String(h.At), no:h.Sira, share:share, p:mp, blend:hasMkt?(0.60*share+0.40*mp):mp};
+  }).sort(function(x,y){ return y.blend-x.blend; });
+  var favAt=mk.top?String(mk.top.At):(list[0]?list[0].at:'');
+  var mpF=(mm[favAt]&&mm[favAt].p)||0;
+  var sir=md?md.findIndex(function(x){ return x.At===favAt; })+1:0;
+  var uyum=!!(mk.top&&md&&String(md[0].At)===String(mk.top.At));
+  var gec=(race.Istatistik&&isFinite(race.Istatistik.FavoriKazanma)&&(race.Istatistik.KosuSayisi||0)>=10)?Number(race.Istatistik.FavoriKazanma)/100:0.32;
+  var conf=hasMkt?(0.62*mk.share+0.30*mpF+0.08*gec):(0.55*mpF+0.45*gec);
+  if(hasMkt&&!uyum) conf*=0.90;
+  if(atlar.length>12) conf*=0.96;
+  conf=Math.max(0,Math.min(0.95,conf));
+  return {race:race, list:list, hasMkt:hasMkt, share:mk.share, conf:conf, uyum:uyum, favAt:favAt, mpF:mpF, sir:sir, gec:gec, n:atlar.length};
+}
+function kuponVarsayilanNs(legs){
+  return legs.map(function(L){ return Math.max(1,Math.min(6,L.n,2)); });
+}
+function kuponBloklari(){
+  var out=[], gun=currentDay(); if(!gun) return out;
+  (gun.Sehirler||[]).forEach(function(c){
+    if(c.Yabanci) return;
+    var ks=(c.Kosular||[]).slice().sort(function(a,b){ return (Number(a.KosuNo)||0)-(Number(b.KosuNo)||0); });
+    if(ks.length<6) return;
+    var starts=[1];
+    if(ks.length>=8) starts.push(3); else if(ks.length===7) starts.push(2);
+    starts.forEach(function(st){
+      var arr=ks.filter(function(r,i){ var no=Number(r.KosuNo)||(i+1); return no>=st && no<st+6; });
+      if(arr.length!==6) return;
+      out.push({id:String(gun.TarihISO||gun.Tarih||'')+'|'+String(c.SehirId)+'|'+st, sehir:c.Ad, start:st, end:st+5, races:arr});
+    });
+  });
+  return out;
+}
+function kuponBlokHesap(blk){
+  var legs=blk.races.map(kuponLegHesap);
+  var sirali=legs.map(function(L,i){ return {i:i, conf:L.conf}; }).sort(function(a,b){ return b.conf-a.conf; });
+  var top2=sirali.slice(0,2).map(function(x){ return x.i; });
+  var ns=KUPON_NS[blk.id];
+  if(!ns || ns.length!==6) ns=kuponVarsayilanNs(legs);
+  ns=ns.map(function(n,i){ return Math.max(1,Math.min(6,legs[i].n,Math.round(n)||1)); });
+  return {legs:legs, top2:top2, ns:ns.slice()};
+}
+function kuponSecim(L,n){
+  n=Math.max(1,Math.min(6,L.n,Math.round(n)||1));
+  var sel=L.list.slice(0,n);
+  var kap=sel.reduce(function(a,x){ return a+(L.hasMkt?x.share:x.p); },0);
+  return {sel:sel, n:n, kap:Math.min(0.99,kap)};
+}
+function kuponButce(blk, butce, unit){
+  var H=kuponBlokHesap(blk), legs=H.legs, ns=H.ns.slice();
+  function mal(a){ return a.reduce(function(x,n){ return x*n; },1)*unit; }
+  function kap(i,n){ return kuponSecim(legs[i],n).kap; }
+  while(mal(ns)>butce){
+    var kir=-1;
+    for(var q=0;q<6;q++){ if(ns[q]>1 && (kir<0 || ns[q]>ns[kir])) kir=q; }
+    if(kir<0) break;
+    ns[kir]--;
+  }
+  var cost=mal(ns);
+  for(;;){
+    var best=null;
+    for(var i=0;i<6;i++){
+      var n=ns[i], maxN=Math.min(legs[i].n,6);
+      if(n>=maxN) continue;
+      var nc=cost/n*(n+1);
+      if(nc>butce) continue;
+      var kaz=(kap(i,n+1)-kap(i,n))/Math.max(nc-cost,1e-9);
+      if(!best || kaz>best.k) best={i:i, k:kaz, c:nc};
+    }
+    if(!best || best.k<=0.0001) break;
+    ns[best.i]++; cost=best.c;
+    if(cost>=butce) break;
+  }
+  return ns;
+}
+function kuponAc(){
+  var p=document.getElementById('kuponPanel'); if(!p) return;
+  KUPON_ACIK=true; p.hidden=false; kuponCiz();
+  try{ p.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
+}
+function kuponKapat(){
+  var p=document.getElementById('kuponPanel'); if(p) p.hidden=true;
+  KUPON_ACIK=false;
+}
+function kuponCiz(){
+  var p=document.getElementById('kuponPanel');
+  if(!p || p.hidden) return;
+  var ic=document.getElementById('kuponIcerik'), alt=document.getElementById('kuponAlt');
+  var unit=Math.max(0.1,Number((document.getElementById('kupUnit')||{}).value)||1);
+  var butce=Math.max(0,Number((document.getElementById('kupButce')||{}).value)||0);
+  var blks=kuponBloklari();
+  if(alt) alt.textContent=(currentDay()?currentDay().Tarih:'')+' · '+blks.length+' altılı bloğu';
+  if(!blks.length){ ic.innerHTML='<div class="small mut" style="padding:8px 0">Bu günde 6 koşuluk altılı bloğu yok.</div>'; return; }
+  ic.innerHTML=blks.map(function(blk){
+    var H=kuponBlokHesap(blk), legs=H.legs, ns=H.ns, top2=H.top2;
+    var satir='', comb=1, kapT=1;
+    legs.forEach(function(L,i){
+      var S=kuponSecim(L,ns[i]); comb*=S.n; kapT*=S.kap;
+      var ad=S.sel.map(function(x){ return (x.no?x.no+'-':'')+esc(x.at); }).join(', ');
+      satir+='<tr'+(top2.indexOf(i)>=0?' class="tek-ayak"':'')+'><td class="num">'+(i+1)+'</td>'+
+        '<td class="num">'+esc(L.race.KosuNo)+'</td>'+
+        '<td>'+ad+'</td>'+
+        '<td class="num">'+S.n+'</td>'+
+        '<td class="num">%'+Math.round(S.kap*100)+'</td></tr>';
+    });
+    function tekRow(ix,sira){
+      var L=legs[ix], S=kuponSecim(L,ns[ix]);
+      var cl=L.conf>=0.45?'tg':'tz';
+      var sinif=!L.hasMkt?'AGF bekleniyor':(L.conf>=0.50?'sağlam':(L.conf>=0.35?'orta':'zayıf — 2 at bırak'));
+      var ad=S.sel[0]?(S.sel[0].no?S.sel[0].no+'-':'')+S.sel[0].at:'—';
+      return '<div class="tekRow"><span class="tn">'+sira+'. tek</span><b>'+(ix+1)+'. ayak · '+esc(ad)+'</b>'+
+        '<span class="'+cl+'">'+(L.hasMkt?'güven %'+Math.round(L.conf*100):'model %'+Math.round(L.mpF*100))+'</span>'+
+        '<span class="small mut">'+(L.hasMkt?'piyasa %'+Math.round(L.share*100)+' · model '+(L.sir||'?')+'. sıra · ':'')+L.n+' at · '+
+        (L.hasMkt?(L.uyum?'uyumlu':'ayrı'):'AGF yok')+' · '+sinif+'</span></div>';
+    }
+    var maliyet=comb*unit;
+    var uyari=(butce>0 && maliyet>butce)?'<span class="uyari">bütçe aşıldı</span>':'';
+    var kupon=blk.races.map(function(r,ri){
+      var L=legs[ri], S=kuponSecim(L,ns[ri]);
+      return S.sel.map(function(x){ return (x.no?x.no+'-':'')+x.at; }).join(', ');
+    }).join(' / ');
+    return '<div class="kb" data-kb="'+esc(blk.id)+'">'+
+      '<div class="kb-h"><b>'+esc(kisaYer(blk.sehir))+' · '+blk.start+'.-'+blk.end+'. koşu</b>'+
+      '<span class="small mut">6 ayak</span><span class="kb-btns">'+[1,2,3,4,5,6].map(function(n){
+        return '<button type="button" data-kup="n" data-id="'+esc(blk.id)+'" data-n="'+n+'"'+(ns.every(function(x){ return x===n; })?' class="on"':'')+'>'+n+' at</button>';
+      }).join('')+
+      '<button type="button" data-kup="tek2" data-id="'+esc(blk.id)+'" title="En güvenilir 2 ayağı tek ata indirir">2 tek</button>'+
+      '<button type="button" data-kup="butce" data-id="'+esc(blk.id)+'">Bütçeye göre</button></span></div>'+
+      '<div class="tekKart"><h5>EN GÜVENİLİR 2 AYAK · tek atmak için</h5>'+tekRow(top2[0],'1')+(top2[1]!=null?tekRow(top2[1],'2'):'')+'</div>'+
+      '<div class="tabloSar"><table><thead><tr><th class="num">#</th><th class="num">Koşu</th><th>Seçilen atlar</th><th class="num">At</th><th class="num">Kapsam</th></tr></thead><tbody>'+satir+'</tbody></table></div>'+
+      '<div class="kb-f"><b>'+comb+' kombinasyon · '+maliyet.toFixed(2).replace('.',',')+' TL</b>'+
+      '<span class="small mut">kapsam ~%'+Math.round(kapT*100)+' '+uyari+'</span>'+
+      '<span style="margin-left:auto"><button type="button" data-kup="kopya" data-kupon="'+esc(kupon)+'">Kuponu kopyala</button></span></div>'+
+      '<div class="small mut" style="margin-top:4px">'+esc(kupon)+'</div></div>';
+  }).join('');
+}
+(function(){
+  document.addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('[data-kup]'):null;
+    if(!b) return;
+    var act=b.getAttribute('data-kup'), id=b.getAttribute('data-id');
+    var blk=null; kuponBloklari().forEach(function(x){ if(x.id===id) blk=x; });
+    if(act==='kopya'){
+      var t=b.getAttribute('data-kupon')||'';
+      try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t); b.textContent='Kopyalandı ✓'; } }
+      catch(err){}
+      if(!navigator.clipboard||!navigator.clipboard.writeText){
+        var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+        try{ document.execCommand('copy'); b.textContent='Kopyalandı ✓'; }catch(err2){}
+        ta.remove();
+      }
+      setTimeout(function(){ b.textContent='Kuponu kopyala'; },1500);
+      return;
+    }
+    if(!blk) return;
+    var H=kuponBlokHesap(blk), ns=H.ns.slice();
+    if(act==='n'){
+      var n=Math.max(1,Math.min(6,Number(b.getAttribute('data-n'))||1));
+      ns=ns.map(function(){ return n; });
+    } else if(act==='tek2'){
+      ns=H.ns.slice();
+      H.top2.forEach(function(ix){ ns[ix]=1; });
+    } else if(act==='butce'){
+      var unit=Math.max(0.1,Number((document.getElementById('kupUnit')||{}).value)||1);
+      var butce=Math.max(1,Number((document.getElementById('kupButce')||{}).value)||1);
+      ns=kuponButce(blk,butce,unit);
+    }
+    KUPON_NS[blk.id]=ns;
+    kuponCiz();
+  });
+})();
 function gecmisBakis(race, rid){
   const s=race.Istatistik; if(!s||s.Hata) return '';
   if((s.KosuSayisi||0)<10) return '';
@@ -1627,6 +1889,7 @@ window.addEventListener('load', fitHeader);
 
 function render(){
   renderSub(); renderDateNav(); renderCities(); renderScope(); renderRaceChips(); renderSideJockey();
+  try{ kuponCiz(); }catch(e){}
   // Kosu altindaki "jokey basarisi" hizli veride bos gelir; bir kez arka planda doldur.
   setTimeout(function(){ try{ tumJokeyleriDoldur(); }catch(e){} }, 30);
   requestAnimationFrame(fitHeader);
