@@ -837,7 +837,10 @@ function Build-HeadToHead($race, $histCache) {
     # rakipler ayri ayri tutulur. Boylece toplam +4/-2 gibi sayilar yerine
     # hangi baslangic numarasinin gecildigi / hic karsilasilmadigi gorulur.
     $byAt = @{}
+    $kendiGalMap = @{}
     $rk = [string]$race.KosuKodu
+    $bugunPist = [string]$race.Pist
+    $bugunMesafe = 0.0; try { $bugunMesafe = [double]$race.Mesafe } catch {}
     foreach ($h in $race.Atlar) {
         if (-not $h.AtId) { continue }
         $hist = if ($histCache.ContainsKey($h.AtId)) { @($histCache[$h.AtId]) } else { @() }
@@ -846,18 +849,29 @@ function Build-HeadToHead($race, $histCache) {
             if (-not $r.KosuKodu -or $null -eq $r.Sira) { continue }
             # Bugunku kosu gecmiste gorunuyorsa ikili gecmise sayilmasin.
             if ($rk -and [string]$r.KosuKodu -eq $rk) { continue }
-            $map[[string]$r.KosuKodu] = $r.Sira
+            $map[[string]$r.KosuKodu] = $r
         }
         $byAt[$h.AtId] = $map
+        # Kendi pist-mesafe karnesi: bugunku zeminde +/-200 m icinde galibiyet.
+        $kGal = $false
+        if ($bugunPist -and $bugunMesafe -gt 0) {
+            foreach ($r in $hist) {
+                if ([int]$r.Sira -ne 1 -or -not $r.Pist -or -not $r.Mesafe) { continue }
+                if ([string]$r.Pist -ne $bugunPist) { continue }
+                if ([math]::Abs([double]$r.Mesafe - $bugunMesafe) -le 200) { $kGal = $true; break }
+            }
+        }
+        $kendiGalMap[$h.AtId] = $kGal
     }
     $stats = @{}
     foreach ($h in $race.Atlar) {
         if (-not $h.AtId) { continue }
         $hist = if ($histCache.ContainsKey($h.AtId)) { @($histCache[$h.AtId]) } else { @() }
         # Bos gecmis ile "sayfa okunamadi" ayrimi: okunamadiysa "hic karsilasmadi" denmez.
-        $bilinen = $histCache.ContainsKey($h.AtId) -and ($hist.Count -gt 0 -or $script:histOK.ContainsKey($h.AtId))
+        $bilinen = $histCache.ContainsKey($h.AtId) -and (@($hist).Count -gt 0 -or $script:histOK.ContainsKey($h.AtId))
         $stats[$h.AtId] = @{
             At = $h.At; Sira = $h.Sira; Gecme = 0; Gecilme = 0; Ortak = 0; OrtakKosu = 0; Bilinen = $bilinen
+            KendiGal = [bool]$kendiGalMap[$h.AtId]
             Gectikleri = @(); Gecildikleri = @(); Karsilasmadiklari = @(); Berabere = @(); Bilinmeyen = @()
         }
     }
@@ -869,12 +883,20 @@ function Build-HeadToHead($race, $histCache) {
             if (-not $byAt.ContainsKey($a.AtId) -or -not $byAt.ContainsKey($b.AtId)) { continue }
             $sa = $stats[$a.AtId]; $sb = $stats[$b.AtId]
             $ma = $byAt[$a.AtId]; $mb = $byAt[$b.AtId]
-            $ortakPair = 0; $aW = 0; $bW = 0
+            $ortakPair = 0; $aW = 0; $bW = 0; $son = $null
             foreach ($k in @($ma.Keys)) {
                 if (-not $mb.ContainsKey($k)) { continue }
                 $ortakPair++
-                $ra = [double]$ma[$k]; $rb = [double]$mb[$k]
-                if ($ra -lt $rb) { $aW++ } elseif ($rb -lt $ra) { $bW++ }
+                $ra = $ma[$k]; $rb = $mb[$k]
+                $sa1 = [double]$ra.Sira; $sb1 = [double]$rb.Sira
+                if ($sa1 -lt $sb1) { $aW++ } elseif ($sb1 -lt $sa1) { $bW++ }
+                if ($sa1 -ne $sb1) {
+                    $dt = $null
+                    try { $dt = [datetime]::ParseExact([string]$ra.Tarih, 'dd.MM.yyyy', [Globalization.CultureInfo]::InvariantCulture) } catch {}
+                    if (-not $son -or ($dt -and $dt -gt $son.Dt)) {
+                        $son = [pscustomobject]@{ Dt=$dt; Mesafe=[double]$ra.Mesafe; Pist=[string]$ra.Pist; KiloA=[double]$ra.Kilo; KiloB=[double]$rb.Kilo }
+                    }
+                }
             }
             $sa['OrtakKosu'] = [int]$sa['OrtakKosu'] + $ortakPair
             $sb['OrtakKosu'] = [int]$sb['OrtakKosu'] + $ortakPair
@@ -883,8 +905,12 @@ function Build-HeadToHead($race, $histCache) {
                 $sa['Ortak'] = [int]$sa['Ortak'] + 1
                 $sb['Ortak'] = [int]$sb['Ortak'] + 1
             }
-            $pa = [pscustomobject]@{ Sira=$a.Sira; At=$a.At; AtId=$a.AtId; Ortak=$ortakPair; Gecme=$aW; Gecilme=$bW }
-            $pb = [pscustomobject]@{ Sira=$b.Sira; At=$b.At; AtId=$b.AtId; Ortak=$ortakPair; Gecme=$bW; Gecilme=$aW }
+            $pa = [pscustomobject]@{ Sira=$a.Sira; At=$a.At; AtId=$a.AtId; Ortak=$ortakPair; Gecme=$aW; Gecilme=$bW;
+                GecMesafe=$(if($son){$son.Mesafe}else{$null}); GecPist=$(if($son){$son.Pist}else{''});
+                GecKiloKendisi=$(if($son){$son.KiloA}else{$null}); GecKiloRakip=$(if($son){$son.KiloB}else{$null}) }
+            $pb = [pscustomobject]@{ Sira=$b.Sira; At=$b.At; AtId=$b.AtId; Ortak=$ortakPair; Gecme=$bW; Gecilme=$aW;
+                GecMesafe=$(if($son){$son.Mesafe}else{$null}); GecPist=$(if($son){$son.Pist}else{''});
+                GecKiloKendisi=$(if($son){$son.KiloB}else{$null}); GecKiloRakip=$(if($son){$son.KiloA}else{$null}) }
             if (-not $sa['Bilinen'] -or -not $sb['Bilinen']) {
                 $sa['Bilinmeyen'] = @($sa['Bilinmeyen']) + $pb
                 $sb['Bilinmeyen'] = @($sb['Bilinmeyen']) + $pa
@@ -915,7 +941,7 @@ function Build-HeadToHead($race, $histCache) {
             Net=([int]$s['Gecme'] - [int]$s['Gecilme']); Ortak=[int]$s['Ortak']; OrtakKosu=[int]$s['OrtakKosu']
             Gectikleri=@($s['Gectikleri']); Gecildikleri=@($s['Gecildikleri'])
             Karsilasmadiklari=@($s['Karsilasmadiklari']); Berabere=@($s['Berabere'])
-            Bilinmeyen=@($s['Bilinmeyen']); Bilinen=[bool]$s['Bilinen']
+            Bilinmeyen=@($s['Bilinmeyen']); Bilinen=[bool]$s['Bilinen']; KendiGal=[bool]$s['KendiGal']
         }
     }
     $list = @($list | Sort-Object @{Expression='Net';Descending=$true}, @{Expression='Gecme';Descending=$true}, @{Expression={ if ($null -ne $_.Sira) { [int]$_.Sira } else { 999 } };Descending=$false})
@@ -934,7 +960,7 @@ function Build-JockeyHorseCombo($race, $histCache) {
         if (-not $h.Jokey) { continue }
         $var = ($null -ne $histCache) -and $histCache.ContainsKey($h.AtId)
         $hist = if ($var) { @($histCache[$h.AtId]) } else { @() }
-        $biliniyor = $var -and (($hist.Count -gt 0) -or $script:histOK.ContainsKey($h.AtId))
+        $biliniyor = $var -and ((@($hist).Count -gt 0) -or $script:histOK.ContainsKey($h.AtId))
         if (-not $biliniyor) { continue }
         # Bugunun kosusu gecmiste gorunuyorsa (kosulduktan sonra) cift gecmisi
         # sayilmasin; "daha once bindi mi" sorusu bu kosu haric.
@@ -1241,49 +1267,92 @@ function Build-Selection($race, $surf, $dist, $idman, $stats, $form, $jockeyRank
         }
     }
 
-    # --- Ikili eleme: ayni kosuda daha once bir rakibe gecilen at favori adayi olamaz ---
-    $elendiMap = @{}
+    # --- Ikili geçme: ceza sadece sartlar tutunca; aksi halde geçen at önde ---
+    # Kural: geçilmiş at zor favori olur. Mesafe farki >200 m, zemin degisimi,
+    # kendi pist-mesafe galibiyeti veya 2+ kg kilo avantaji varsa ceza uygulanmaz.
     $gecmeMap = @{}
+    $cezaMap = @{}
+    $cezaNot = @{}
+    $zorla = @()
+    $ikiliSatir = @()
     if ($h2h -and $h2h.Liste) {
+        $kiloBugun = @{}
+        foreach ($h in @($race.Atlar)) {
+            if ($h.AtId -and $h.Kilo -ne $null) { $kiloBugun[[string]$h.AtId] = [double]$h.Kilo }
+        }
+        $bugunMesafe = 0.0; try { $bugunMesafe = [double]$race.Mesafe } catch {}
+        $bugunPist = [string]$race.Pist
+
         foreach ($hx in @($h2h.Liste)) {
             if (-not $hx.AtId) { continue }
+            $kendiId = [string]$hx.AtId
+            $gecmeMap[$kendiId] = @($hx.Gectikleri).Count
             $geld = @($hx.Gecildikleri)
-            if ($geld.Count -gt 0) {
-                $ilk = $geld[0]
-                $elendiMap[[string]$hx.AtId] = [pscustomobject]@{ At = [string]$ilk.At; Gecme = [int]$ilk.Gecme }
-            }
-            $gecmeMap[[string]$hx.AtId] = @($hx.Gectikleri).Count
-        }
-    }
-    # Ikili geçme sayisi esitligi bozsun (fazla rakip gecen onde).
-    $res = @($res | Sort-Object @{Expression='Puan';Descending=$true},
-        @{Expression={ [int]($gecmeMap[[string]$_.AtId]) };Descending=$true},
-        @{Expression='At';Descending=$false})
+            if ($geld.Count -eq 0) { continue }
+            $kendiKilo = $kiloBugun[$kendiId]
 
-    $favori = $null
-    foreach ($x in @($res | Select-Object -First 5)) {
-        $e = $elendiMap[[string]$x.AtId]
-        if (-not $e) { $favori = $x; break }
-        # Gecen rakip puan olarak cok gerideyse (12+ puan) bunu eleme sayma.
-        $rakip = $res | Where-Object { [string]$_.At -eq [string]$e.At } | Select-Object -First 1
-        if ($rakip -and ([int]$rakip.Puan -le ([int]$x.Puan - 12))) { $favori = $x; break }
-    }
-    if (-not $favori -and $res.Count -gt 0) { $favori = $res[0] }
-
-    $elemeSatir = @()
-    foreach ($x in $res) {
-        $e = $elendiMap[[string]$x.AtId]
-        if ($e) {
-            if ([string]$x.At -eq [string]$favori.At) {
-                $x.Notlar = @(@($x.Notlar) + ('ikili: {0} tarafından geçilmiş (yine de favori)' -f $e.At))
-            } else {
-                $x.Notlar = @(@($x.Notlar) + ('ikili: {0} tarafından geçilmiş' -f $e.At))
-                if ($elemeSatir.Count -lt 4) { $elemeSatir += ('{0} ← {1}' -f $x.At, $e.At) }
+            foreach ($g in $geld) {
+                $kez = [math]::Max(1, [int]$g.Gecme)
+                $sebep = ''
+                if ($bugunMesafe -gt 0 -and $g.GecMesafe -ne $null -and ([math]::Abs($bugunMesafe - [double]$g.GecMesafe) -gt 200)) {
+                    $sebep = 'farklı mesafe'
+                } elseif ($bugunPist -and $g.GecPist -and ([string]$g.GecPist -ne $bugunPist)) {
+                    $sebep = 'zemin değişti'
+                } elseif ($hx.KendiGal) {
+                    $sebep = 'bu pist-mesafede galibiyeti var'
+                } elseif ($kendiKilo -ne $null) {
+                    $rakipKilo = $kiloBugun[[string]$g.AtId]
+                    if ($rakipKilo -ne $null -and $kendiKilo -le ($rakipKilo - 2)) {
+                        $sebep = 'bugün 2+ kg hafif'
+                    } elseif ($g.GecKiloRakip -ne $null -and $kendiKilo -le ([double]$g.GecKiloRakip - 2)) {
+                        $sebep = 'geçildiği günden 2+ kg hafif'
+                    }
+                }
+                if ($sebep) {
+                    if ($ikiliSatir.Count -lt 4) { $ikiliSatir += ('{0} ← {1}: ceza yok ({2})' -f $hx.At, $g.At, $sebep) }
+                    continue
+                }
+                if (-not $cezaMap.ContainsKey($kendiId)) { $cezaMap[$kendiId] = 0 }
+                $cezaMap[$kendiId] = [int]$cezaMap[$kendiId] - (3 * $kez)
+                $kazId = [string]$g.AtId
+                if ($kazId) {
+                    if (-not $cezaMap.ContainsKey($kazId)) { $cezaMap[$kazId] = 0 }
+                    $cezaMap[$kazId] = [int]$cezaMap[$kazId] + (3 * $kez)
+                }
+                if (-not $cezaNot.ContainsKey($kendiId)) { $cezaNot[$kendiId] = @() }
+                $cezaNot[$kendiId] += ('ikili: {0} tarafından geçilmiş (ceza)' -f $g.At)
+                $zorla += [pscustomobject]@{ KayId = $kendiId; KazId = $kazId; KayAt = [string]$hx.At; KazAt = [string]$g.At }
+                if ($ikiliSatir.Count -lt 4) { $ikiliSatir += ('{0} ← {1}: ceza' -f $hx.At, $g.At) }
             }
         }
+
+        foreach ($x in $res) {
+            $c = [int]($cezaMap[[string]$x.AtId])
+            if ($c -eq 0) { continue }
+            if ($c -lt -8) { $c = -8 } elseif ($c -gt 6) { $c = 6 }
+            $x.Puan = [math]::Max(0, [int]$x.Puan + $c)
+            $x.HamPuan = [math]::Round([math]::Max(0.0, [double]$x.HamPuan + $c), 2)
+            $n = $cezaNot[[string]$x.AtId]
+            if ($n) { $x.Notlar = @(@($x.Notlar) + @($n)) }
+        }
+        # Ceza uygulanan ikilide geçen at her halükarda geçilenin önüne çıkar.
+        foreach ($z in $zorla) {
+            $kay = $res | Where-Object { [string]$_.AtId -eq [string]$z.KayId } | Select-Object -First 1
+            $kaz = $res | Where-Object { [string]$_.AtId -eq [string]$z.KazId } | Select-Object -First 1
+            if (-not $kay -or -not $kaz) { continue }
+            if ([int]$kaz.Puan -le [int]$kay.Puan) {
+                $kaz.Puan = [int]$kay.Puan + 1
+                $kaz.HamPuan = [math]::Round([double]$kay.HamPuan + 1, 2)
+            }
+        }
+        $res = @($res | Sort-Object @{Expression='Puan';Descending=$true},
+            @{Expression={ [int]($gecmeMap[[string]$_.AtId]) };Descending=$true},
+            @{Expression='At';Descending=$false})
     }
-    if ($elemeSatir.Count -gt 0) {
-        $favNot = (@($favNot, ('İkili eleme: ' + ($elemeSatir -join ' · '))) | Where-Object { $_ }) -join ' | '
+
+    $favori = if ($res.Count -gt 0) { $res[0] } else { $null }
+    if ($ikiliSatir.Count -gt 0) {
+        $favNot = (@($favNot, ('İkili: ' + ($ikiliSatir -join ' · '))) | Where-Object { $_ }) -join ' | '
     }
 
     # Hedef: 1 favori adayi + 2 plase (favori ikili elemeden gecmis olabilir)
