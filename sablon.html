@@ -439,7 +439,7 @@ function renderSub(){
     + (DATA.__api__ === false
         ? ' · site saatlik güncellenir'
         : ((DATA.Bilgi && !DATA.Uyari) ? ` · ⓘ ${DATA.Bilgi}` : ''))
-    + ' · sürüm 06.12-2';
+    + ' · sürüm 06.12-3';
 }
 
 function gunAdi(tr){ const p=String(tr||'').split(/[./]/); if(p.length<3) return ''; const dt=new Date(Number(p[2]),Number(p[1])-1,Number(p[0])); if(isNaN(dt)) return ''; const g=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi']; return ' ('+g[dt.getDay()]+')'; }
@@ -1582,7 +1582,22 @@ function kuponLegHesap(race){
   if(hasMkt && md && !uyum) conf*=0.90;
   if(atlar.length>12) conf*=0.96;
   conf=Math.max(0,Math.min(0.95,conf));
-  return {race:race, list:list, hasMkt:hasMkt, hasModel:!!md, share:mk.share, conf:conf, uyum:uyum, favAt:favAt, mpF:mpF, sir:sir, gec:gec, n:atlar.length};
+  /* Tek (tek at) güveni: yalnız sıralama değil, MUTLAK kazanma olasılığı ve
+     2. atla fark. Böylece "blokta en iyi" diye zayıf favoriyi tek atmıyoruz. */
+  var p1=(list[0]&&list[0].blend)||0, p2=(list[1]&&list[1].blend)||0;
+  var fark=Math.max(0,p1-p2);
+  /* Mutlak olasılığı, bu koşu tipinin tarihsel favori kazanma oranıyla yumuşat:
+     %18 favori kazanma oranı olan bir tipte "piyasa favorisi" abartılı sayılmasın. */
+  var taban=(gec>0?gec:0.32);
+  var pK=0.75*p1+0.25*taban;
+  var guven=100*pK + Math.min(15,60*fark) + (uyum?5:-5) + (atlar.length<=8?3:(atlar.length>=12?-5:0));
+  guven=Math.max(0,Math.min(97,Math.round(guven)));
+  /* Tek at eşiği: yüksek mutlak olasılık + 2. atla net fark + model/piyasa uyumu
+     + tipin favori kazanma oranı. Eşiği geçmeyen ayağa tek atılmaz. */
+  var tek=(pK>=0.45 && fark>=0.15 && (uyum || pK>=0.55) && gec>=0.25);
+  var tekNeden=tek?'':(gec<0.25?'bu koşu tipinde favori kazanma oranı düşük':(pK<0.45?'bariz favori yok (piyasa payı düşük)':(fark<0.15?'2. atla fark az':'model ile piyasa ayrı')));
+  return {race:race, list:list, hasMkt:hasMkt, hasModel:!!md, share:mk.share, conf:conf, uyum:uyum, favAt:favAt, mpF:mpF, sir:sir, gec:gec, n:atlar.length,
+    p1:p1, p2:p2, fark:fark, pK:pK, guven:guven, tek:tek, tekNeden:tekNeden};
 }
 function kuponVarsayilanNs(legs){
   return legs.map(function(L){ return Math.max(1,Math.min(6,L.n,2)); });
@@ -1605,12 +1620,14 @@ function kuponBloklari(){
 }
 function kuponBlokHesap(blk){
   var legs=blk.races.map(kuponLegHesap);
-  var sirali=legs.map(function(L,i){ return {i:i, conf:L.conf}; }).sort(function(a,b){ return b.conf-a.conf; });
-  var top2=sirali.slice(0,2).map(function(x){ return x.i; });
+  var sirali=legs.map(function(L,i){ return {i:i, guven:L.guven, conf:L.conf, tek:L.tek}; }).sort(function(a,b){ return b.guven-a.guven; });
+  /* Yalnız mutlak eşiği geçen ayaklar "tek" olur; blokta hiç yoksa boş kalır. */
+  var top2=sirali.filter(function(x){ return x.tek; }).slice(0,2).map(function(x){ return x.i; });
+  var enIyi=sirali.length?sirali[0]:null;
   var ns=KUPON_NS[blk.id];
   if(!ns || ns.length!==6) ns=kuponVarsayilanNs(legs);
   ns=ns.map(function(n,i){ return Math.max(1,Math.min(6,legs[i].n,Math.round(n)||1)); });
-  return {legs:legs, top2:top2, ns:ns.slice()};
+  return {legs:legs, top2:top2, enIyi:enIyi, ns:ns.slice()};
 }
 function kuponSecim(L,n){
   n=Math.max(1,Math.min(6,L.n,Math.round(n)||1));
@@ -1677,12 +1694,14 @@ function kuponCiz(){
     });
     function tekRow(ix,sira){
       var L=legs[ix], S=kuponSecim(L,ns[ix]);
-      var cl=L.conf>=0.45?'tg':'tz';
-      var sinif=!L.hasMkt?'AGF bekleniyor':(L.conf>=0.50?'sağlam':(L.conf>=0.35?'orta':'zayıf — 2 at bırak'));
+      var cl=L.tek?'tg':'tz';
+      var sinif=!L.hasMkt?'AGF bekleniyor':(L.tek?'tek uygun':'tek değil — '+L.tekNeden);
       var ad=S.sel[0]?(S.sel[0].no?S.sel[0].no+'-':'')+S.sel[0].at:'—';
-      return '<div class="tekRow"><span class="tn">'+sira+'. tek</span><b>'+(ix+1)+'. ayak · '+esc(ad)+'</b>'+
-        '<span class="'+cl+'">'+(L.hasMkt?'güven %'+Math.round(L.conf*100):'model %'+Math.round(L.mpF*100))+'</span>'+
-        '<span class="small mut">'+(L.hasMkt?('piyasa %'+Math.round(L.share*100)+' · '+(L.hasModel?('model '+L.sir+'. sıra'):'model yok')+' · '):'')+L.n+' at · '+
+      return '<div class="tekRow"><span class="tn">'+sira+'.</span><b>'+(ix+1)+'. ayak · '+esc(ad)+'</b>'+
+        '<span class="'+cl+'">güven %'+L.guven+'</span>'+
+        '<span class="small mut">tahmin ~%'+Math.round(L.pK*100)+' · 2. fark %'+Math.round(L.fark*100)+
+        (L.hasMkt?(' · piyasa %'+Math.round(L.share*100)):'')+
+        (L.hasModel?(' · model '+L.sir+'. sıra'):'')+' · '+L.n+' at · '+
         (L.hasMkt?(L.hasModel?(L.uyum?'uyumlu':'ayrı'):'model yüklenmedi'):'AGF yok')+' · '+sinif+'</span></div>';
     }
     var maliyet=comb*unit;
@@ -1696,9 +1715,13 @@ function kuponCiz(){
       '<span class="small mut">6 ayak</span><span class="kb-btns">'+[1,2,3,4,5,6].map(function(n){
         return '<button type="button" data-kup="n" data-id="'+esc(blk.id)+'" data-n="'+n+'"'+(ns.every(function(x){ return x===n; })?' class="on"':'')+'>'+n+' at</button>';
       }).join('')+
-      '<button type="button" data-kup="tek2" data-id="'+esc(blk.id)+'" title="En güvenilir 2 ayağı tek ata indirir">2 tek</button>'+
+      '<button type="button" data-kup="tek2" data-id="'+esc(blk.id)+'"'+(top2.length?'':' disabled')+' title="'+(top2.length?'En güvenilir ayağı tek ata indirir':'Tek eşiğini geçen ayak yok')+'">2 tek</button>'+
       '<button type="button" data-kup="butce" data-id="'+esc(blk.id)+'">Bütçeye göre</button></span></div>'+
-      '<div class="tekKart"><h5>EN GÜVENİLİR 2 AYAK · tek atmak için</h5>'+tekRow(top2[0],'1')+(top2[1]!=null?tekRow(top2[1],'2'):'')+'</div>'+
+      '<div class="tekKart"><h5>'+(top2.length?(top2.length===1?'EN GÜVENİLİR TEK AYAK':'EN GÜVENİLİR 2 AYAK')+' · tek atmak için':'TEK İÇİN UYGUN AYAK YOK')+'</h5>'+
+      (top2.length?top2.map(function(ix,si){ return tekRow(ix,String(si+1)); }).join(''):
+        '<div class="small mut" style="padding:4px 0">Bu blokta hiçbir ayak tek eşiğini geçmiyor (mutlak favori payı ve 2. atla fark yetersiz). '+
+        (H.enIyi?('En güvenli aday <b>'+(H.enIyi.i+1)+'. ayak</b> (güven %'+H.enIyi.guven+'). '):'')+
+        'Tek atmak yerine o ayağa en az 2 at bırak; kupon yine altılıyı yakalayabilir.</div>')+'</div>'+
       '<div class="tabloSar"><table><thead><tr><th class="num">#</th><th class="num">Koşu</th><th>Seçilen atlar</th><th class="num">At</th><th class="num">Kapsam</th></tr></thead><tbody>'+satir+'</tbody></table></div>'+
       '<div class="kb-f"><b>'+comb+' kombinasyon · '+maliyet.toFixed(2).replace('.',',')+' TL</b>'+
       '<span class="small mut">kapsam ~%'+Math.round(kapT*100)+' '+uyari+'</span>'+
@@ -1730,6 +1753,7 @@ function kuponCiz(){
       var n=Math.max(1,Math.min(6,Number(b.getAttribute('data-n'))||1));
       ns=ns.map(function(){ return n; });
     } else if(act==='tek2'){
+      if(!H.top2.length) return;
       ns=H.ns.slice();
       H.top2.forEach(function(ix){ ns[ix]=1; });
     } else if(act==='butce'){
