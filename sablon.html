@@ -77,7 +77,7 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   .racechip{display:block;width:100%;text-align:left;padding:6px 10px;margin:4px 0;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:12.5px}
   .racechip:hover{border-color:var(--accent)}
   .side .rank{padding:4px 0}
-  .race{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:14px 0;overflow:hidden;scroll-margin-top:80px}
+  .race{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:14px 0;overflow:hidden;scroll-margin-top:var(--smh,90px)}
   .rak-mini{font-size:10.5px;color:var(--muted);margin-left:6px;white-space:nowrap}
   .rak-mini .ok{color:var(--good);font-weight:600}
   .at-mini{display:none}
@@ -260,7 +260,7 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
     .hlinks a,.hlinks button{flex:0 0 auto;font-size:11.5px;padding:5px 9px;min-height:32px;white-space:nowrap}
   }
   /* --- Altılı & tek önerisi --- */
-  .kuponWrap{border-bottom:1px solid var(--line);background:var(--card);scroll-margin-top:74px}
+  .kuponWrap{border-bottom:1px solid var(--line);background:var(--card);scroll-margin-top:var(--smh,84px)}
   .kuponWrap .wrap{padding:12px 16px}
   .kuponBas{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .kuponBas b{font-size:14px}
@@ -328,6 +328,7 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
         <a href="jokey-matris.html">Jokey × Hipodrom</a>
         <button id="kuponBtn" type="button" onclick="kuponAc()" title="Günün koşularından altılı kuponu ve en güvenilir 2 tek atağı hazırlar">Altılı &amp; tek</button>
         <button id="gunSonucBtn" type="button" onclick="gunSonucCiz()">Günün sonuçları</button>
+        <a href="performans.html" title="Modelin geçmiş performansı: konsensüs vs piyasa isabeti, getiri ve kupon takibi">Performans &amp; takip</a>
       </div>
     </div>
   </div>
@@ -368,15 +369,18 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
 </div>
 
 <footer>
-  <a href="turler.html">Koşu türleri istatistiği</a> · <a href="jokeyler.html">Jokey başarısı</a><br>
+  <a href="turler.html">Koşu türleri istatistiği</a> · <a href="jokeyler.html">Jokey başarısı</a> · <a href="performans.html">Performans &amp; kupon takibi</a><br>
   Veri kaynağı: Türkiye Jokey Kulübü (TJK). Bu rapor yalnızca bilgilendirme amaçlıdır; kazanç garantisi vermez. 18+
 </footer>
 
 <script id="data" type="application/json">__DATA__</script>
 <script>
-let DATA = JSON.parse(document.getElementById('data').textContent);
+let DATA = null;
+try { DATA = JSON.parse(document.getElementById('data').textContent); } catch(e) {}
+if (!DATA || !DATA.Tarih) DATA = null;   // ham şablon (file://) — uygulama bilgisiyle aç
 let DAYS = [];
-let DONEM = DATA.Donem || new Date().getFullYear();
+let DONEM = (DATA && DATA.Donem) || new Date().getFullYear();
+let OPEN_BODIES = {};   // açılan koşu kartları: yeniden çizimde de açık kalsın
 let dayIdx = 0;
 let cityIdx = -1;
 
@@ -384,11 +388,10 @@ function initFromData(){
   DONEM = DATA.Donem || new Date().getFullYear();
   DAYS = (DATA.Tarihler && DATA.Tarihler.length) ? DATA.Tarihler : [{Tarih:DATA.Tarih, Hava:DATA.Hava, Sehirler:DATA.Sehirler}];
   dayIdx = Math.max(0, DAYS.findIndex(d => d.Tarih === DATA.Tarih));
-  if (dayIdx < 0) dayIdx = 0;
   cityIdx = -1;
 }
 
-const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VLABEL = {KUM:'Kumcu', CIM:'Çimci', SENT:'Sentetikçi', DENGELI:'Dengeli', YOK:'—'};
 const VCLS = {KUM:'b-kum', CIM:'b-cim', SENT:'b-dengeli', DENGELI:'b-dengeli', YOK:'b-yok'};
 
@@ -434,12 +437,12 @@ function renderSub(){
   const c = currentCity();
   const label = c ? kisaYer(c.Ad) : 'Tüm koşular (yurt içi + yurt dışı)';
   document.getElementById('sub').textContent =
-    `Tarih: ${d.Tarih}${gunAdi(d.Tarih)} · ${label}` + (d.Hava ? ` · ${d.Hava}` : '') + ` · Dönem: ${DONEM} · Üretim: ${DATA.Uretim}`
+    `Tarih: ${d.Tarih}${gunAdi(d.Tarih)} · ${label}` + (d.Hava ? ` · ${d.Hava}` : '') + ` · Dönem: ${DONEM}` + (DATA.Uretim ? ` · Üretim: ${DATA.Uretim}` : '')
     + (DATA.Uyari ? ` · ⚠ ${DATA.Uyari}` : '')
     + (DATA.__api__ === false
         ? ' · site saatlik güncellenir'
         : ((DATA.Bilgi && !DATA.Uyari) ? ` · ⓘ ${DATA.Bilgi}` : ''))
-    + ' · sürüm 06.12-3';
+    + ' · sürüm 12.12-3';
 }
 
 function gunAdi(tr){ const p=String(tr||'').split(/[./]/); if(p.length<3) return ''; const dt=new Date(Number(p[2]),Number(p[1])-1,Number(p[0])); if(isNaN(dt)) return ''; const g=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi']; return ' ('+g[dt.getDay()]+')'; }
@@ -474,8 +477,10 @@ function showError(msg, iso, sessiz){
 }
 let istenenIso = '';
 let loadInFlight = false;
-function loadDate(iso, push, yabanciOverride, sessiz){
+let SON_NAV = Date.now();   // kullanıcının bilinçli tarih seçimi (gece devrini bozmasın)
+function loadDate(iso, push, yabanciOverride, sessiz, force){
   if (location.protocol === 'file:') { alert('Tarih değiştirmek için uygulamayı calistir.bat ile (sunucu modunda) açın.'); return; }
+  if (!sessiz) SON_NAV = Date.now();
   // Aynı gün zaten yükleniyorsa isteği baştan başlatma (uzun süren çekim iptal olmasın).
   if (loadInFlight && iso === istenenIso) return;
   const qs = new URLSearchParams(location.search);
@@ -494,13 +499,16 @@ function loadDate(iso, push, yabanciOverride, sessiz){
   currentAbort = ctl;
   const opts = ctl ? { signal: ctl.signal } : {};
   const to = setTimeout(function(){ if (ctl) { try { ctl.abort(); } catch(e){} } }, 100000);
-  fetch('/api/gun?tarih=' + encodeURIComponent(iso) + '&hizli=' + (hizli?'1':'0') + (yabanci?'&yabanci=1':''), opts)
+  fetch('/api/gun?tarih=' + encodeURIComponent(iso) + '&hizli=' + (hizli?'1':'0') + (yabanci?'&yabanci=1':'') + (force?'&tazele=1':''), opts)
     .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(function(p){
       clearTimeout(to);
       if (seq !== loadSeq) return;          // daha yeni bir istek başladı: bunun sonucu yok sayılır
       loadInFlight = false;
-      DATA=p; initFromData(); render(); hideBanner();
+      DATA=p; initFromData();
+      // Yeni gün: konumsal kimlikli durumları sıfırla (r0..rN başka koşulara denk gelir)
+      OPEN_BODIES={}; KUPON_NS={}; TUR_CACHE_BOSALT(); TUR_STATE_BOSALT();
+      render(); hideBanner();
       try { window.scrollTo(0,0); } catch(e){}
       lastGoodIso = p.TarihISO || iso;
       const geldiIso = p.TarihISO || isoFromTR(p.Tarih || '');
@@ -520,7 +528,7 @@ function loadDate(iso, push, yabanciOverride, sessiz){
         setTimeout(function(){ if(seq === loadSeq) hideBanner(); }, 4500);
         return;
       }
-      if (push !== false) { try { history.pushState({tarih:iso}, '', '?tarih='+encodeURIComponent(iso)+(hizli?'&hizli=1':'')+(yabanci?'&yabanci=1':'')); } catch(e){} }
+      if (push !== false) { try { history.pushState({tarih:iso}, '', '?tarih='+encodeURIComponent(iso)+'&hizli='+(hizli?'1':'0')+(yabanci?'&yabanci=1':'')); } catch(e){} }
     })
     .catch(function(e){
       clearTimeout(to);
@@ -550,8 +558,10 @@ function loadDate(iso, push, yabanciOverride, sessiz){
 }
 function navToDate(iso){ loadDate(iso); }
 function guncelle(){
-  if (location.protocol === 'file:') { location.reload(); return; }
-  loadDate(isoOf(new Date()), false);
+  if (location.protocol === 'file:' || !DATA) { location.reload(); return; }
+  // Görüntülenen tarihi tazele; kullanıcıyı bugüne ışınlama. "Güncelle" bilerek
+  // basıldığı için bayat önbellekten değil, tazesinden gelsin (tazele=1).
+  loadDate(DATA.TarihISO || isoOf(new Date()), false, undefined, false, true);
   fetch('/api/kategoriler').then(r=>r.json()).then(d=>{ window.KAT_GRUP=(d&&d.Grup)||[]; }).catch(()=>{});
   try { window.scrollTo(0,0); } catch(e){}
 }
@@ -599,7 +609,9 @@ function statKontroller(race){
 async function istatistikHesapla(kodu){
   const race=findRace(kodu); if(!race) return;
   const tip=race.Tip||'';
+  const seq=loadSeq;
   for(let deneme=0; deneme<20; deneme++){
+    if(seq!==loadSeq) return;           // tarih değişti: eski isteğin sonucu yok sayılır
     ensureBanner().innerHTML=(deneme?'İstatistik hazırlanıyor… ('+esc(tip)+') '+Math.round(deneme*7)+' sn':'İstatistik hesaplanıyor… ('+esc(tip)+')');
     try{
       const sel=race._statSel||{};
@@ -609,6 +621,7 @@ async function istatistikHesapla(kodu){
       const r=await fetch('/api/istatistik?tip='+encodeURIComponent(tip)+'&grup='+encodeURIComponent(gr2)+'&mesafe='+encodeURIComponent(ms2)+'&cins='+encodeURIComponent(cn2)+'&n=50&sehir=-1');
       if(!r.ok) throw new Error('HTTP '+r.status);
       const s=await r.json();
+      if(seq!==loadSeq) return;
       if(s.Hazirlaniyor){ await new Promise(function(z){ setTimeout(z,7000); }); continue; }
       if(s.Hata) throw new Error(s.Hata);
       race.Istatistik=s; OPEN_STATS[String(kodu)]=true; hideBanner(); renderKeep(); return;
@@ -652,16 +665,20 @@ async function analizYukle(kodu){
   let race=findRace(kodu);
   if(!race) return;
   if(String(kodu).charAt(0)==='-') race.__detay=true;   // yurt dışı: özet paneller yine açılsın
+  const seq = loadSeq;
   ensureBanner().innerHTML='Ayrıntılı analiz yükleniyor… ('+esc(race.KosuNo)+'. koşu — jokey/geçmiş/pist/istatistik)';
   try{
     const r = await fetch('/api/analiz?tarih='+encodeURIComponent(DATA.Tarih)+'&kosu='+encodeURIComponent(kodu)+'&sehir='+encodeURIComponent(race.SehirId)+'&ad='+encodeURIComponent(race.Sehir||'')+'&_='+Date.now(), { cache:'no-store' });
     if(!r.ok) throw new Error('HTTP '+r.status);
     const res = await r.json();
+    if(seq !== loadSeq) return;          // bu süre içinde tarih değişti: sonucu at
     Object.assign(race, res);
     await jokeySiraDoldur(race);
+    if(seq !== loadSeq) return;
     hideBanner();
     renderKeep();
   }catch(e){
+    if(seq !== loadSeq) return;
     // Analiz dosyası yoksa (statik yayın) koşuyu eldeki veriyle göster; kırmızı hata verme
     await jokeySiraDoldur(race);
     const m=((e&&e.message)||'hata');
@@ -711,7 +728,7 @@ function renderCities(){
     const b=document.createElement('button');
     b.className='citybtn'+(i===cityIdx?' active':'');
     b.textContent=kisaYer(c.Ad)+(c.Yabanci?' (YD)':'');
-    b.onclick=()=>{ cityIdx=i; render(); };
+    b.onclick=()=>{ cityIdx=i; OPEN_BODIES={}; TUR_STATE_BOSALT(); render(); };
     el.appendChild(b);
   });
   // Secili hipodromu ortala: sona tiklayinca sonrakiler gorunur kalsin
@@ -738,7 +755,7 @@ function renderScope(){
 
 function renderRaceChips(){
   const el=document.getElementById('racechips'); if(!el) return; el.innerHTML='';
-  const jump=(idx,txt)=>{ const b=document.createElement('button'); b.className='racechip'; b.textContent=txt; b.onclick=()=>{ const t=document.getElementById('r'+idx); if(t){ t.scrollIntoView({behavior:'smooth',block:'start'}); const k=t.getAttribute('data-kosu'); if(k) otoAnaliz(k); } }; el.appendChild(b); };
+  const jump=(idx,txt)=>{ const b=document.createElement('button'); b.className='racechip'; b.textContent=txt; b.onclick=()=>{ const t=document.getElementById('r'+idx); if(t && t.style.display!=='none'){ t.scrollIntoView({behavior:'smooth',block:'start'}); const gb=t.querySelector('.race-b'); if(gb && gb.style.display==='none') toggleRace(t.id); const k=t.getAttribute('data-kosu'); if(k) otoAnaliz(k); } }; el.appendChild(b); };
   if(cityIdx<0){
     let gi=0;
     (currentDay().Sehirler||[]).forEach(c=>{
@@ -751,8 +768,7 @@ function renderRaceChips(){
   (c.Kosular||[]).forEach((r,i)=>{ jump(i, `${r.KosuNo}. Koşu ${r.Saat||''} · ${r.Tip||''}`); });
 }
 
-const JK_CACHE={};
-let JK_ALL=false;
+const JK_CACHE={};   // (JK_TAB ile birleştirildi; anahtar sehirId|yil)
 let JK_SIRA='D1';
 let SEC_JOKEY=null;
 let JOKEY_ADLARI=[];
@@ -949,7 +965,7 @@ function renderSideJockey(){
     box.innerHTML=`<div class="small">${esc(kisaYer(city.Ad))} jokey tablosu yükleniyor…</div>`;
     fetch('/api/jokeyler?sehir='+encodeURIComponent(city.SehirId)+'&yil='+encodeURIComponent(DONEM)+'&_='+Date.now(), { cache:'no-store' })
       .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-      .then(d=>{ JK_CACHE[key]=d.Jokeyler||[]; paint(JK_CACHE[key]); })
+      .then(d=>{ JK_CACHE[key]=d.Jokeyler||[]; JK_TAB[key]=JK_CACHE[key]; paint(JK_CACHE[key]); })
       .catch(()=>{ box.innerHTML=`<div class="small">${esc(kisaYer(city.Ad))}: jokey tablosu alınamadı. <a href="#" onclick="renderSideJockey();return false">Tekrar dene</a></div>`; });
   });
 }
@@ -977,12 +993,16 @@ const JK_TAB={}, JK_DENENDI={};
 async function jokeyTablo(sehirId){
   const k=String(sehirId)+'|'+DONEM;
   if(JK_TAB[k]) return JK_TAB[k];
-  if(JK_DENENDI[k]) return [];
-  JK_DENENDI[k]=true;
+  if(JK_CACHE[k]){ JK_TAB[k]=JK_CACHE[k]; return JK_TAB[k]; }
+  // Ağ anlık hatasında o şehri oturum boyu etkisiz bırakma: 60 sn sonra tekrar dene.
+  const dn=JK_DENENDI[k];
+  if(dn && Date.now()-dn<60000) return [];
+  JK_DENENDI[k]=Date.now();
   try{
     const r=await fetch('/api/jokeyler?sehir='+encodeURIComponent(sehirId)+'&yil='+encodeURIComponent(DONEM)+'&_='+Date.now(), { cache:'no-store' });
     if(!r.ok) return [];
-    const d=await r.json(); JK_TAB[k]=d.Jokeyler||[];
+    const d=await r.json(); JK_TAB[k]=d.Jokeyler||[]; JK_CACHE[k]=JK_TAB[k];
+    delete JK_DENENDI[k];
     return JK_TAB[k];
   }catch(e){ return []; }
 }
@@ -1162,7 +1182,6 @@ function gunSonucCiz(zorla){
     : `<div class="ghdr"><span>Günün sonuçları — ${esc(d.Tarih||'')}</span><button onclick="gunSonucCiz()" style="background:none;border:0;color:inherit;cursor:pointer;font-size:16px">✕</button></div><div class="small mut" style="padding:8px 0">Bu tarihte biten koşu sonucu yok.</div>`;
 }
 function cityKos(c){ return (c && c.Kosular) ? c.Kosular : []; }
-window.gunSonucCiz = gunSonucCiz;
 function horseTable(race){
   let rows='';
   const hasSonuc = (race.Atlar||[]).some(h=>h.Sonuc!=null);
@@ -1173,7 +1192,7 @@ function horseTable(race){
     return Number.isFinite(n) ? n.toFixed(2).replace('.',',') : esc(h.Gny);
   };
   (race.Atlar||[]).forEach(h=>{
-    const agf = h.AgfRank!=null ? `#${h.AgfRank}` : (h.AgfPct!=null? `%${h.AgfPct}` : '—');
+    const agf = h.AgfRank!=null ? ('#'+esc(h.AgfRank)) : (h.AgfPct!=null? ('%'+esc(h.AgfPct)) : '—');
     const ji = jockeyInfoOf(race, h.JokeyId);
     const w = ji ? ji.Birincilik : null;
     const yz = (ji && ji.Galibiyet!=null) ? ` · %${ji.Galibiyet}` : '';
@@ -1458,6 +1477,8 @@ function panelVerdict(race){
 
 const TUR_CACHE={}, TUR_STATE={};
 let TUR_SEQ=0;
+function TUR_STATE_BOSALT(){ for(var k in TUR_STATE){ delete TUR_STATE[k]; } }
+function TUR_CACHE_BOSALT(){ for(var k in TUR_CACHE){ delete TUR_CACHE[k]; } }
 function turOzet(s, sehir, sadi, n){
   const yer = (sehir && sehir!=='-1') ? (sadi||'Hipodrom') : 'Tüm Türkiye';
   const ks=(s.Kosular||[]);
@@ -1524,12 +1545,17 @@ function secimOzet(race, rid){
   const mk=piyasaShareOf(race.Atlar||[]), md=modelDagilim(race);
   if(mk.top && mk.share>0){
     const s=Math.round(mk.share*100);
+    let ix=-1;
     if(md){
-      const ix=md.findIndex(x=>String(x.At)===String(mk.top.At));
+      ix=md.findIndex(x=>String(x.At)===String(mk.top.At));
       pz=`<span class="sb-why">Piyasa: ${esc(mk.top.At)} %${s} · model ${ix>=0?(ix+1)+'. sıra':'-'} ${ix===0?'(uyumlu)':'(ayrı)'}</span>`;
     } else pz=`<span class="sb-why">Piyasa: ${esc(mk.top.At)} %${s}</span>`;
     if(mk.share>=0.60 && md && String(md[0].At)===String(mk.top.At) && (race.Atlar||[]).length<=11){
       pz+=`<span class="sb2 fav" title="Piyasa payı ≥%60, model aynı atı gösteriyor ve en fazla 11 at: tek at adayı">tek adayı</span>`;
+    }
+    /* Değer adayı: modelin 1.'si piyasa favorisi değil AMA model olasılığı piyasa payının belirkin üstünde. */
+    if(md && ix>0 && md[0].p > 1.6*mk.share){
+      pz+=`<span class="sb2" title="Modelin 1. sıradaki atının olasılığı, piyasa favorisinin ima ettiği payın belirgin üstünde: piyasa altı (value) adayı" style="border-color:var(--warn)">değer</span>`;
     }
   }
   return `<div class="secimbadge" onclick="toggleRace('${rid}')" title="Puan = form, pist, mesafe, HP, kilo, jokey, idman ve ikili geçmenin ağırlıklı bileşimi. Kıyas ve sinyal ayrıntısı aşağıdaki Seçim panelinde.">
@@ -1538,7 +1564,7 @@ function secimOzet(race, rid){
     ${why}${pz}</div>`;
 }
 /* ================= ALTILI & TEK ÖNERİSİ ================= */
-var KUPON_NS={}, KUPON_ACIK=false;
+var KUPON_NS={};
 /* Piyasa gucu: canli ganyan %60 + AGF %40. Ganyan yoksa AGF, AGF yoksa ganyan. */
 function piyasaGucH(h){
   var g=Number(h.Gny), a=Number(h.AgfPct);
@@ -1611,9 +1637,13 @@ function kuponBloklari(){
     var starts=[1];
     if(ks.length>=8) starts.push(3); else if(ks.length===7) starts.push(2);
     starts.forEach(function(st){
-      var arr=ks.filter(function(r,i){ var no=Number(r.KosuNo)||(i+1); return no>=st && no<st+6; });
+      // Gerçek altılı bloğu: 6 koşu ve koşu numaraları tam olarak ardışık olmalı.
+      var arr=[];
+      ks.forEach(function(r,i){ var no=Number(r.KosuNo)||(i+1); if(no>=st && no<st+6) arr.push({r:r, no:no}); });
       if(arr.length!==6) return;
-      out.push({id:String(gun.TarihISO||gun.Tarih||'')+'|'+String(c.SehirId)+'|'+st, sehir:c.Ad, start:st, end:st+5, races:arr});
+      arr.sort(function(a,b){ return a.no-b.no; });
+      for(var ni=0; ni<6; ni++){ if(arr[ni].no !== st+ni) return; }
+      out.push({id:String(gun.TarihISO||gun.Tarih||'')+'|'+String(c.SehirId)+'|'+st, sehir:c.Ad, start:st, end:st+5, races:arr.map(function(x){ return x.r; })});
     });
   });
   return out;
@@ -1664,12 +1694,33 @@ function kuponButce(blk, butce, unit){
 }
 function kuponAc(){
   var p=document.getElementById('kuponPanel'); if(!p) return;
-  KUPON_ACIK=true; p.hidden=false; kuponCiz();
+  p.hidden=false; kuponCiz();
   try{ p.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
 }
 function kuponKapat(){
   var p=document.getElementById('kuponPanel'); if(p) p.hidden=true;
-  KUPON_ACIK=false;
+}
+/* Kupon takibi: seçimi localStorage'a yazar; performans sayfası gerçek sonuçlarla isabet/getiri hesaplar. */
+function kuponTakibeAl(blk){
+  if(!blk) return;
+  try{
+    var H=kuponBlokHesap(blk), ns=H.ns.slice();
+    var unit=Math.max(0.1,Number((document.getElementById('kupUnit')||{}).value)||1);
+    var gun=currentDay()||{};
+    var tISO=gun.TarihISO||'';
+    if(!tISO && gun.Tarih){ var q=String(gun.Tarih).replace(/\//g,'.').split('.'); if(q.length===3) tISO=q[2]+'-'+('0'+q[1]).slice(-2)+'-'+('0'+q[0]).slice(-2); }
+    var kayit={ tarih:tISO, tarihTR:(gun.Tarih||''), blok:blk.id, sehir:blk.sehir, start:blk.start, unit:unit,
+      ayaklar:blk.races.map(function(r,ri){ var S=kuponSecim(H.legs[ri],ns[ri]); return { kosu:r.KosuNo, atlar:S.sel.map(function(x){ return String(x.at); }), n:S.n }; }),
+      teks:(H.top2||[]).map(function(ix){ var S=kuponSecim(H.legs[ix],ns[ix]); return { kosu:blk.races[ix].KosuNo, at:String(S.sel[0].at), guven:H.legs[ix].guven }; }) };
+    var kayitlar=[];
+    try{ kayitlar=JSON.parse(localStorage.getItem('at-kuponlar')||'[]'); }catch(e){}
+    kayitlar=kayitlar.filter(function(x){ return x.blok!==kayit.blok; });
+    kayitlar.push(kayit);
+    if(kayitlar.length>200) kayitlar=kayitlar.slice(-200);
+    localStorage.setItem('at-kuponlar', JSON.stringify(kayitlar));
+    var b=document.querySelector('.kb[data-kb="'+blk.id+'"] [data-kup="takip"]');
+    if(b){ var eski=b.textContent; b.textContent='Takipte ✓'; setTimeout(function(){ b.textContent=eski; },1500); }
+  }catch(e){}
 }
 function kuponCiz(){
   var p=document.getElementById('kuponPanel');
@@ -1701,7 +1752,7 @@ function kuponCiz(){
         '<span class="'+cl+'">güven %'+L.guven+'</span>'+
         '<span class="small mut">tahmin ~%'+Math.round(L.pK*100)+' · 2. fark %'+Math.round(L.fark*100)+
         (L.hasMkt?(' · piyasa %'+Math.round(L.share*100)):'')+
-        (L.hasModel?(' · model '+L.sir+'. sıra'):'')+' · '+L.n+' at · '+
+        (L.hasModel?(' · model '+(L.sir>0?L.sir+'. sıra':'listede değil')):'')+' · '+L.n+' at · '+
         (L.hasMkt?(L.hasModel?(L.uyum?'uyumlu':'ayrı'):'model yüklenmedi'):'AGF yok')+' · '+sinif+'</span></div>';
     }
     var maliyet=comb*unit;
@@ -1725,11 +1776,22 @@ function kuponCiz(){
       '<div class="tabloSar"><table><thead><tr><th class="num">#</th><th class="num">Koşu</th><th>Seçilen atlar</th><th class="num">At</th><th class="num">Kapsam</th></tr></thead><tbody>'+satir+'</tbody></table></div>'+
       '<div class="kb-f"><b>'+comb+' kombinasyon · '+maliyet.toFixed(2).replace('.',',')+' TL</b>'+
       '<span class="small mut">kapsam ~%'+Math.round(kapT*100)+' '+uyari+'</span>'+
-      '<span style="margin-left:auto"><button type="button" data-kup="kopya" data-kupon="'+esc(kupon)+'">Kuponu kopyala</button></span></div>'+
+      '<span style="margin-left:auto"><button type="button" data-kup="takip" data-id="'+esc(blk.id)+'" title="Bu kuponu takibe al: performans sayfasında gerçek sonuçlarla isabet ve getiri hesaplanır">Takibe al</button>'+
+      '<button type="button" data-kup="kopya" data-kupon="'+esc(kupon)+'">Kuponu kopyala</button></span></div>'+
       '<div class="small mut" style="margin-top:4px">'+esc(kupon)+'</div></div>';
   }).join('');
 }
 (function(){
+  // Koşu türü çipi: veri özniteliklerinden oku (TJK adlarında kesme işareti olsa bile güvenli).
+  document.addEventListener('click',function(e){
+    var a=e.target.closest?e.target.closest('a[data-turac]'):null;
+    if(!a) return;
+    e.stopPropagation();
+    try{
+      e.preventDefault();
+      turIstatistik(a.getAttribute('data-id'), a.getAttribute('data-tip'), a.getAttribute('data-sehir'), a.getAttribute('data-sadi'), null, a.getAttribute('data-grup'));
+    }catch(err){ window.location.href='turler.html'; }
+  });
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('[data-kup]'):null;
     if(!b) return;
@@ -1737,14 +1799,18 @@ function kuponCiz(){
     var blk=null; kuponBloklari().forEach(function(x){ if(x.id===id) blk=x; });
     if(act==='kopya'){
       var t=b.getAttribute('data-kupon')||'';
-      try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t); b.textContent='Kopyalandı ✓'; } }
-      catch(err){}
-      if(!navigator.clipboard||!navigator.clipboard.writeText){
+      var tamam=function(){ b.textContent='Kopyalandı ✓'; setTimeout(function(){ b.textContent='Kuponu kopyala'; },1500); };
+      var yedek=function(){
         var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
-        try{ document.execCommand('copy'); b.textContent='Kopyalandı ✓'; }catch(err2){}
+        try{ document.execCommand('copy'); tamam(); }catch(err2){ b.textContent='Kopyalanamadı'; }
         ta.remove();
-      }
-      setTimeout(function(){ b.textContent='Kuponu kopyala'; },1500);
+      };
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(tamam, yedek); }
+      else yedek();
+      return;
+    }
+    if(act==='takip'){
+      kuponTakibeAl(blk);
       return;
     }
     if(!blk) return;
@@ -1797,6 +1863,9 @@ function gecmisBakis(race, rid){
 }
 function raceCard(race, idx){
   const id='r'+idx;
+  // Kart gövdesi açık mı? Kullanıcının açma/kapama seçimi yeniden çizimde korunur;
+  // öntanımlı: mobilde yalnız ilk kart açık, masaüstünde hepsi.
+  const govdeAcik = OPEN_BODIES.hasOwnProperty(id) ? !!OPEN_BODIES[id] : !((window.innerWidth<=700) && idx>0);
   const pistCls=race.Pist==='Çim'?'cim':(race.Pist==='Kum'?'kum':'');
   const sonucVar = h => h.Sonuc!=null && /^\d+$/.test(String(h.Sonuc).trim());
   const done = isPast(currentDay().Tarih) || (race.Atlar||[]).some(sonucVar);
@@ -1820,7 +1889,7 @@ function raceCard(race, idx){
     <div class="race-h" onclick="toggleRace('${id}')">
       <span class="race-no">${esc(race.KosuNo)}. Koşu ${esc(race.Saat)}</span>
       <span class="chip">${esc(kisaYer(race.Sehir||''))}</span>
-      <a class="chip link" href="turler.html" onclick="event.stopPropagation(); if(window.turIstatistik){ try{ event.preventDefault(); turIstatistik('${id}','${esc(race.Tip||'')}','${race.SehirId||''}','${esc(race.Sehir||'')}',null,'${esc(race.Grup||'')}'); }catch(e){ window.location.href=this.getAttribute('href'); } }" title="Tıklayınca bu koşu türünün son 50 koşusu burada açılır">${esc(race.Tip)||'—'} ▾</a>
+      <a class="chip link" href="turler.html" data-turac="1" data-id="${id}" data-tip="${esc(race.Tip||'')}" data-sehir="${esc(race.SehirId||'')}" data-sadi="${esc(race.Sehir||'')}" data-grup="${esc(race.Grup||'')}" title="Tıklayınca bu koşu türünün son 50 koşusu burada açılır">${esc(race.Tip)||'—'} ▾</a>
       <span class="chip">${esc(race.Grup)||''}</span>
       ${race.Cinsiyet?`<span class="chip">${esc(race.Cinsiyet)}</span>`:''}
       <span class="chip">${race.Mesafe?race.Mesafe+' m':''}</span>
@@ -1835,7 +1904,7 @@ function raceCard(race, idx){
     </div>`:''}
     ${secimOzet(race,id)}
     ${gecmisBakis(race,id)}
-    <div class="race-b" id="${id}b"${(window.innerWidth<=700 && idx>0) ? ' style="display:none"' : ''}>
+    <div class="race-b" id="${id}b"${govdeAcik?'':' style="display:none"'}>
       <div id="${id}t" class="turstat" style="display:none"></div>
       ${panelProgram(race)}
       ${panelVerdict(race)}
@@ -1884,6 +1953,7 @@ async function otoIsle(){
 }
 async function istatistikOto(k){
   const race=findRace(k); if(!race || race.Istatistik) return;
+  const seq=loadSeq;
   const sel=race._statSel||{};
   const gr2=(sel.grup!==undefined)?sel.grup:(race.Grup||'');
   const ms2=(sel.mesafe!==undefined)?sel.mesafe:mBand(race.Mesafe);
@@ -1894,6 +1964,7 @@ async function istatistikOto(k){
       const r=await fetch(u,{cache:'no-store'});
       if(!r.ok) return;
       const s=await r.json();
+      if(seq!==loadSeq) return;
       if(s && !s.Hata && !s.Hazirlaniyor){ race.Istatistik=s; OPEN_STATS[String(k)]=true; renderKeep(); return; }
       if(s && s.Hata) return;
     }catch(e){ return; }
@@ -1905,6 +1976,7 @@ function toggleRace(id){
   const e=document.getElementById(id+'b');
   const acik = e.style.display!=='none';
   e.style.display = acik ? 'none' : 'block';
+  OPEN_BODIES[id] = !acik;              // seçim yeniden çizimde kaybolmasın
   if(!acik){
     const sec=document.getElementById(id);
     const k=sec?sec.getAttribute('data-kosu'):'';
@@ -1915,6 +1987,11 @@ function toggleRace(id){
 function fitHeader(){
   var h=document.querySelector('header');
   if(h){ document.documentElement.style.setProperty('--hdr', h.offsetHeight+'px'); }
+  // Yapışkan başlık yüksekliğiyle kaydırma boşluğunu eşitle (641px üstünde başlık yapışık).
+  var yapiskan = false;
+  try { yapiskan = window.matchMedia('(min-width:641px)').matches; } catch(e){ yapiskan = (window.innerWidth > 640); }
+  var smh = (yapiskan && h) ? (h.offsetHeight + 12) : 12;
+  document.documentElement.style.setProperty('--smh', smh+'px');
 }
 window.addEventListener('resize', fitHeader);
 window.addEventListener('load', fitHeader);
@@ -1974,8 +2051,18 @@ function baglaJf(){
   inp.oninput=function(){ JF_ARA=inp.value; jfUygula(); };
   jfUygula();
 }
+/* "/" tuşu jokey arama kutusuna odaklar (pro ekran kısayolu). */
+document.addEventListener('keydown',function(e){
+  if(e.key!=='/') return;
+  var tag=String((e.target&&e.target.tagName)||'').toLowerCase();
+  if(tag==='input'||tag==='select'||tag==='textarea') return;
+  var inp=document.getElementById('jfAra');
+  if(inp){ e.preventDefault(); try{ inp.focus(); inp.select(); }catch(_){} }
+});
 
-if (DATA.__api__) {
+if (!DATA) {
+  document.getElementById('app').innerHTML = '<div class="small mut" style="padding:24px">Veri gömülü değil. Bu dosya doğrudan (file://) açılmış — uygulamayı <b>calistir.bat</b> ile açın.</div>';
+} else if (DATA.__api__) {
   const qs = new URLSearchParams(location.search);
   const iso = qs.get('tarih') || isoFromTR(DATA.Tarih);
   document.getElementById('app').innerHTML = '<div class="small mut" style="padding:24px">Yükleniyor… TJK verisi çekiliyor (birkaç dakika sürebilir).</div>';
@@ -2001,15 +2088,25 @@ if (DATA.__api__) {
   } catch(e){}
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') { navigator.serviceWorker.register('sw.js').catch(function(){}); }
-/* Gece yarısı devri: uygulama açık kalırsa ertesi gün otomatik bugüne dön. */
+/* Kategori listesini ilk açılışta bir kez çek (eskiden yalnız "Güncelle" düğmesinde). */
+if (location.protocol !== 'file:' && DATA) {
+  try { fetch('/api/kategoriler', { cache:'no-store' }).then(r=>r.json()).then(d=>{ window.KAT_GRUP=(d&&d.Grup)||[]; }).catch(function(){}); } catch(e){}
+}
+/* Gece yarısı devri: uygulama açık kalırsa ertesi gün otomatik bugüne döner.
+   Kullanıcı son 30 dakikada bilinçli bir tarih seçtiyse karışma. */
 document.addEventListener('visibilitychange', function(){
-  if (document.hidden || location.protocol === 'file:') return;
-  const qs = new URLSearchParams(location.search);
-  if (qs.get('tarih')) return;                       // kullanıcı bilinçli tarih seçmiş
-  const goster = DATA && (DATA.TarihISO || isoFromTR(DATA.Tarih || ''));
+  if (document.hidden || location.protocol === 'file:' || !DATA) return;
+  if (Date.now() - SON_NAV < 30*60*1000) return;
+  const goster = DATA.TarihISO || isoFromTR(DATA.Tarih || '');
   const bugun = isoOf(new Date());
   if (goster && goster !== bugun) loadDate(bugun, false, undefined, true);
 });
+/* Telefonu çevirince (portrait↔landscape) kart açma/kapama öntanımlısı yeniden değerlendirilsin. */
+try {
+  var mqMobil = window.matchMedia('(max-width:700px)');
+  var mqDinle = mqMobil.addEventListener ? function(f){ mqMobil.addEventListener('change', f); } : function(f){ mqMobil.addListener(f); };
+  mqDinle(function(){ try { renderKeep(); } catch(e){} });
+} catch(e){}
 </script>
 <script>
 /* Logo alani: tikla -> resim sec (localStorage), sag tik -> kaldir.

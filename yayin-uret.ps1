@@ -158,6 +158,13 @@ if ($script:queryOptions) {
     })
     YazJson (Join-Path $veri 'sehirler.json') ([pscustomobject]@{ Sehirler = $sehirler })
     Log ("turler={0} sehirler={1}" -f $turler.Count, $sehirler.Count)
+} else {
+    # TJK sorgu sayfası alınamadıysa tür listesi hiç yazılmıyordu; gh-pages sıfırdan
+    # kurulduğu için turler sayfası tür listesiz kalıyordu. Depodaki son kopyayı kullan.
+    foreach ($ad in @('turler.json', 'sehirler.json')) {
+        $kaynak = Join-Path $yerelVeri $ad
+        if (Test-Path $kaynak) { Copy-Item $kaynak (Join-Path $veri $ad) -Force; Log ("$ad TJK'dan alinamadi, depodaki kopya kullanildi") }
+    }
 }
 
 # --- jokey tablolari (gunun hipodromlari) ---
@@ -208,6 +215,16 @@ Get-ChildItem $yerelVeri -Filter 'jokey-*.json' -ErrorAction SilentlyContinue | 
 # Bu calismada uretilen gun dosyalarini depoya geri yaz (is akisi main'e commit eder).
 Get-ChildItem $veri -Filter 'gun-*.json' -ErrorAction SilentlyContinue | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $yerelVeri $_.Name) -Force
+}
+
+# --- model performansi: performans.html'in veri dosyasi (performans.json) ---
+try {
+    $perf = Build-Performance
+    if ($perf) { YazJson (Join-Path $yerelVeri 'performans.json') $perf }
+} catch { Log ("performans uretilemedi: " + $_.Exception.Message) }
+if (-not (Test-Path (Join-Path $veri 'performans.json'))) {
+    $pfKaynak = Join-Path $yerelVeri 'performans.json'
+    if (Test-Path $pfKaynak) { Copy-Item $pfKaynak (Join-Path $veri 'performans.json') -Force }
 }
 
 # --- bugunun kosulari: analiz + eksik istatistik ---
@@ -325,7 +342,7 @@ try {
 if ($SadeceVeri) { Log "sadece veri istendi, HTML atlandi"; return }
 
 # --- statik sayfalar ---
-foreach ($f in @('turler.html', 'jokeyler.html', 'jokey-matris.html', 'sw.js', 'manifest.webmanifest', 'logo-kucuk.webp', 'logo.webp', 'logo.png')) {
+foreach ($f in @('turler.html', 'jokeyler.html', 'jokey-matris.html', 'performans.html', 'sw.js', 'manifest.webmanifest', 'logo-kucuk.webp', 'logo.webp', 'logo.png')) {
     $kaynak = Join-Path $root $f
     if (Test-Path $kaynak) { Copy-Item $kaynak (Join-Path $OutDir $f) -Force }
     else { Log ("uyari: $f bulunamadi, atlandi") }
@@ -345,6 +362,7 @@ else if(p==='/api/jokeyler'){var s=q.searchParams.get('sehir')||'-1',y=q.searchP
 else if(p==='/api/jokey-tablo'){var s2=q.searchParams.get('sehir')||'-1',y2=q.searchParams.get('yil')||new Date().getFullYear();u='veri/jokey-tablo-'+y2+'-'+s2+'.json';}
 else if(p==='/api/istatistik'){var t=(q.searchParams.get('tip')||'').split('/')[0].trim(),g=q.searchParams.get('grup')||'',n=q.searchParams.get('n')||'50',se=q.searchParams.get('sehir')||'-1',me=q.searchParams.get('mesafe')||'',ci=q.searchParams.get('cins')||'';u='veri/istatistik-'+(t+'|'+g+'|'+n+'|'+se+'|'+me+'|'+ci).replace(/[^A-Za-z0-9]+/g,'_')+'.json';}
 else if(p==='/api/analiz'){var k=(q.searchParams.get('kosu')||'').replace(/[^A-Za-z0-9_-]/g,'_');u='veri/analiz-'+k+'.json';}
+else if(p==='/api/performans')u='veri/performans.json';
 }}catch(e){}return of(u,o);};})();
 </script>
 '@
@@ -367,6 +385,7 @@ function Add-Shim([string]$path) {
 Add-Shim (Join-Path $OutDir 'turler.html')
 Add-Shim (Join-Path $OutDir 'jokeyler.html')
 Add-Shim (Join-Path $OutDir 'jokey-matris.html')
+Add-Shim (Join-Path $OutDir 'performans.html')
 if (Test-Path (Join-Path $root 'icons')) { Copy-Item (Join-Path $root 'icons') $OutDir -Recurse -Force }
 
 # hizli=$true: gomulu ilk veri de hizli payload olsun. Tam veri (hizli=$false)

@@ -45,9 +45,10 @@ function Set-TjkDownMark([bool]$down) {
 function Get-LatestPayloadCache {
     try {
         $dir = Join-Path $script:Root 'veri'
-        $all = @(Get-ChildItem $dir -Filter 'gun-*.json' -ErrorAction SilentlyContinue)
+        $all = @(Get-ChildItem $dir -Filter 'gun-*.json' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^gun-\d{8}\.json$' })
+        # Yalnız yurt dışı (-yd) dosyalar varsa onları yedek olarak verme:
+        # kullanıcı iç yarış günü beklerken yurt dışı listesi gösterilmesin.
         $f = @($all | Where-Object { $_.Name -notmatch '-yd\.json$' }) | Sort-Object Name -Descending | Select-Object -First 1
-        if (-not $f) { $f = $all | Sort-Object Name -Descending | Select-Object -First 1 }
         if ($f) {
             $c = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
             if ($c) {
@@ -72,7 +73,30 @@ function Read-PayloadCache([string]$cf, [string]$msg) {
     } catch { return $null }
 }
 
-function Build-Payload([string]$tarih, [bool]$hizli) {
+# Bayat önbellek sunulurken tazelemeyi ayrik bir HTTP istegiyle arkadan baslatir.
+# Kilit dosyasi 4 dk boyunca yeni denemeyi engeller (firtina olmaz). Yalniz canli
+# sunucuda calisir ($script:Port Handle-Client tarafindan set edilir).
+function Tetikle-ArkaTazeleme([string]$tarih, [string]$ek) {
+    try {
+        if (-not $script:Port) { return }
+        $d = [datetime]::MinValue
+        [void][datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$d)
+        if ($d -eq [datetime]::MinValue) { return }
+        $dir = Join-Path (Join-Path $script:Root 'veri') 'onbellek'
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        $iso8 = $d.ToString('yyyyMMdd', $script:CIV)
+        $lock = Join-Path $dir ('tazeleme-' + $iso8 + $ek + '.lock')
+        if ((Test-Path $lock) -and (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalMinutes -lt 4)) { return }
+        [System.IO.File]::WriteAllText($lock, (Get-Date).ToString('o'))
+        $url = "http://127.0.0.1:$script:Port/api/gun?tarih=" + $d.ToString('dd/MM/yyyy', $script:CIV) + "&hizli=1&tazele=1" + $(if ($ek) { '&yabanci=1' } else { '' })
+        Start-Process powershell -WindowStyle Hidden -ArgumentList @(
+            '-NoProfile', '-Command',
+            "Start-Sleep -Milliseconds 800; try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 '$url' | Out-Null } catch {}"
+        ) | Out-Null
+    } catch {}
+}
+
+function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
     $script:Hizli = [bool]$hizli
     $ek = if ($script:Yabanci) { '-yd' } else { '' }
     $cf = Get-PayloadCacheFile $tarih $ek
@@ -116,40 +140,94 @@ function Build-Payload([string]$tarih, [bool]$hizli) {
             if ($c) { return $c }
         } catch {}
     }
+    # Gecmis gun: veri artik degismez (sonuclar yayinlandi). 15 dk tazelik
+    # kosulu bugun/yarin icin anlamli; gecmiste her istekte TJK'ya gidip
+    # 17-60 sn beklemek ve bos donus almak hataydi — onbellekten anindadir.
+    if ($d -ne [datetime]::MinValue -and $d.Date -lt (Get-Date).Date) {
+        foreach ($gd in @($cf, $cfH)) {
+            if ($gd -and (Test-Path $gd)) {
+                try {
+                    $c = Read-PayloadCache $gd 'Geçmiş gün — kayıtlı sonuçlar.'
+                    if ($c) { return $c }
+                } catch {}
+            }
+        }
+    }
+    # Bayat da olsa kayit varsa kullanicuyu TJK taramasi bekletme (57-100 sn
+    # beklemenin "sayfa açılmıyor" şikâyetinin kökü buydu): bayadi ANINDA dön,
+    # tazelemeyi ayrik bir istekle arkadan baslat. Yalniz canli sunucuda;
+    # tazele=1 (arka tazeleme istegi) ve yayin üreticisi bu kola girmez.
+    if (-not $Zorla -and $script:Port -and $d -ne [datetime]::MinValue -and $d.Date -ge (Get-Date).Date) {
+        foreach ($bd in @($okumaDosya, $cf)) {
+            if ($bd -and (Test-Path $bd)) {
+                $c = $null
+                try { $c = Read-PayloadCache $bd 'Veri biraz eski — arka planda tazeleniyor; ~1 dk sonra kendiliğinden taze görünür.' } catch {}
+                if ($c) {
+                    try { $c | Add-Member -NotePropertyName Bayat -NotePropertyValue $true -Force } catch {}
+                    Tetikle-ArkaTazeleme $tarih $ek
+                    return $c
+                }
+            }
+        }
+    }
     # TJK kapali isaretli: agi hic denemeden onbellegi ver (aninda)
     if (Test-TjkDownMark) {
         $c = Read-PayloadCache $cf
         if ($c) { return $c }
     }
-    $g = Build-DayData $tarih $queryOptions $winsCache $histCache $statsCache
-    if (-not $g) {
-        Set-TjkDownMark $true
-        $c = Read-PayloadCache $cf
-        if ($c) { return $c }
-        return $null
+    # Aynı gün için eşzamanlı tam üretim (ısıtma runspace'i + kullanıcı isteği) TJK'yı
+    # boğar ve 504 üretir. Adlandırılmış mutex: aynı günün üretimi tek elde çıkar,
+    # bekleyen taraf kilidi alınca tazeliği yeniden kontrol eder.
+    $mtxAd = 'Local\AtyarisiGun' + (([string]$tarih) -replace '\D', '') + $(if ($ek) { 'YD' } else { 'IC' })
+    $mtx = $null; $mtxSahip = $false
+    try { $mtx = New-Object System.Threading.Mutex($false, $mtxAd) } catch {}
+    if ($mtx) { try { $mtxSahip = $mtx.WaitOne([timespan]::FromMinutes(15)) } catch { $mtxSahip = $false } }
+    try {
+        # Beklerken başka runspace üretmiş olabilir: tazeliği yeniden kontrol et.
+        if ($okumaDosya -and (& $tazeMi $okumaDosya)) {
+            $c = Read-PayloadCache $okumaDosya 'Önbellekten gösteriliyor (son 15 dk).'
+            if ($c) { return $c }
+        }
+        $g = Build-DayData $tarih $queryOptions $winsCache $histCache $statsCache
+        if (-not $g) {
+            Set-TjkDownMark $true
+            $c = Read-PayloadCache $cf
+            if ($c) { return $c }
+            return $null
+        }
+        Set-TjkDownMark $false
+        $d = [datetime]::MinValue
+        try { [void][datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$d) } catch {}
+        $iso = if ($d -ne [datetime]::MinValue) { $d.ToString('yyyy-MM-dd', $script:CIV) } else { '' }
+        $out = [pscustomobject]@{
+            __api__  = $false
+            Uretim   = [DateTime]::UtcNow.AddHours(3).ToString('dd.MM.yyyy HH:mm')
+            Donem    = $Donem
+            Tarihler = @($g)
+            Tarih    = $g.Tarih
+            TarihISO = $iso
+            Hava     = $g.Hava
+            Hizli    = [bool]$hizli
+            Sehirler = $g.Sehirler
+        }
+        # Gercek veri geldiyse onbellege yaz. Hizli ve tam paket ayri dosyalara
+        # gider; hizli paket eksik alanlarla tam onbellegi ezmez. Yazma atomiktir
+        # (önce .tmp, sonra üzerine taşı): okuyan taraf yarım dosya göremez.
+        $yazDosya = if ($hizli) { $cfH } else { $cf }
+        if ($yazDosya -and @($g.Sehirler).Count -gt 0) {
+            $govde = (($out | ConvertTo-Json -Depth 16 -Compress) -replace '</', '<\/')
+            try {
+                $tmp = "$yazDosya.tmp"
+                [System.IO.File]::WriteAllText($tmp, $govde, (New-Object System.Text.UTF8Encoding($false)))
+                try { Move-Item -LiteralPath $tmp -Destination $yazDosya -Force -ErrorAction Stop }
+                catch { try { Remove-Item $tmp -Force -ErrorAction SilentlyContinue } catch {} }
+            } catch {}
+        }
+        return $out
+    } finally {
+        if ($mtxSahip) { try { $mtx.ReleaseMutex() } catch {} }
+        if ($mtx) { try { $mtx.Dispose() } catch {} }
     }
-    Set-TjkDownMark $false
-    $d = [datetime]::MinValue
-    try { [void][datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$d) } catch {}
-    $iso = if ($d -ne [datetime]::MinValue) { $d.ToString('yyyy-MM-dd', $script:CIV) } else { '' }
-    $out = [pscustomobject]@{
-        __api__  = $false
-        Uretim   = [DateTime]::UtcNow.AddHours(3).ToString('dd.MM.yyyy HH:mm')
-        Donem    = $Donem
-        Tarihler = @($g)
-        Tarih    = $g.Tarih
-        TarihISO = $iso
-        Hava     = $g.Hava
-        Hizli    = [bool]$hizli
-        Sehirler = $g.Sehirler
-    }
-    # Gercek veri geldiyse onbellege yaz. Hizli ve tam paket ayri dosyalara
-    # gider; hizli paket eksik alanlarla tam onbellegi ezmez.
-    $yazDosya = if ($hizli) { $cfH } else { $cf }
-    if ($yazDosya -and @($g.Sehirler).Count -gt 0) {
-        try { [System.IO.File]::WriteAllText($yazDosya, (($out | ConvertTo-Json -Depth 16 -Compress) -replace '</','<\/'), (New-Object System.Text.UTF8Encoding($false))) } catch {}
-    }
-    return $out
 }
 
 function isoFromTRlieu([string]$s) {
@@ -181,14 +259,41 @@ function Build-Html([string]$tarih, [bool]$hizli) {
     return $tpl.Replace('__DATA__', (To-JsonSafe $payload))
 }
 
-function Get-StatsFile([string]$tip, [string]$grup, [int]$n, [string]$sehir, [string]$mesafe = '', [string]$cins = '') {
-    $tip = (([string]$tip) -split '/')[0].Trim()
-    if (-not $grup) { $grup = '' }
+# İstatistik anahtar normalizasyonu — tek otorite. Aynı kurallar yayin-uret.ps1
+# içindeki JS shim'e ve yayin-worker.js'a gömüldü; üçü de aynı dosya adını üretmelidir.
+#  - Türkçe harfler ASCII'ye çevrilir (İ→I, ı→i, ş→s ...) — PowerShell -replace'in
+#    büyük/küçük harf duyarısızlığı yüzünden "İ" eskiden anahtara karışıyordu.
+#  - sehir=-1 (Tüm Türkiye) "tr" koduna çevrilir — "-1" ile "1"in kafa karıştırdığı
+#    eski düzende aynı dosya adına düşüyorlardı.
+function Convert-TrAscii([string]$s) {
+    $t = [string]$s
+    foreach ($p in @(@('İ','I'), @('ı','i'), @('Ş','S'), @('ş','s'), @('Ğ','G'), @('ğ','g'), @('Ü','U'), @('ü','u'), @('Ö','O'), @('ö','o'), @('Ç','C'), @('ç','c'))) {
+        $t = $t.Replace($p[0], $p[1])
+    }
+    return $t
+}
+function Normalize-StatsKeyPart([string]$s) {
+    return ((Convert-TrAscii $s).ToLowerInvariant() -replace '[^a-z0-9]+', '_')
+}
+function Get-StatsKey([string]$tip, [string]$grup, [int]$n, [string]$sehir, [string]$mesafe = '', [string]$cins = '') {
     if (-not $sehir) { $sehir = '-1' }
     if ($sehir -notmatch '^-?\d+$') { $sehir = '-1' }
-    $key = (($tip + '|' + $grup + '|' + $n + '|' + $sehir + '|' + $mesafe + '|' + $cins) -replace '[^A-Za-z0-9]+', '_')
+    $sehirKod = if ($sehir -eq '-1') { 'tr' } else { 's' + ($sehir -replace '-','m') }
+    $key = (Normalize-StatsKeyPart $tip) + '_' + (Normalize-StatsKeyPart $grup) + '_' + $n + '_' + $sehirKod + '_' + (Normalize-StatsKeyPart $mesafe) + '_' + (Normalize-StatsKeyPart $cins)
     if ($key.Length -gt 120) { $key = $key.Substring(0, 120) }
-    return (Join-Path (Join-Path $script:Root 'veri') ('istatistik-' + $key + '.json'))
+    return $key
+}
+function Get-StatsFile([string]$tip, [string]$grup, [int]$n, [string]$sehir, [string]$mesafe = '', [string]$cins = '') {
+    $key = Get-StatsKey (([string]$tip) -split '/')[0].Trim() $grup $n $sehir $mesafe $cins
+    $f = Join-Path (Join-Path $script:Root 'veri') ('istatistik-' + $key + '.json')
+    if (Test-Path $f) { return $f }
+    # Geçiş dönemi geriye dönük uyumluluk: eski düzende üretilmiş dosya varsa onu kullan
+    # (TTL dolunca yenisi yeni adla üretilir). Eski şema olduğu gibi korunur.
+    $eskiKey = (((([string]$tip) -split '/')[0].Trim() + '|' + $grup + '|' + $n + '|' + $sehir + '|' + $mesafe + '|' + $cins) -replace '[^A-Za-z0-9]+', '_')
+    if ($eskiKey.Length -gt 120) { $eskiKey = $eskiKey.Substring(0, 120) }
+    $eski = Join-Path (Join-Path $script:Root 'veri') ('istatistik-' + $eskiKey + '.json')
+    if ($eski -ne $f -and (Test-Path $eski)) { return $eski }
+    return $f
 }
 
 function Get-StatsCache([string]$file) {
@@ -275,8 +380,7 @@ function Build-StatsData([string]$tip, [string]$grup, [int]$n, [string]$sehir = 
     }
     $dir = Join-Path $script:Root 'veri'
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-    $key = (($tip + '|' + $grup + '|' + $n + '|' + $sehir + '|' + $mesafe + '|' + $cins) -replace '[^A-Za-z0-9]+', '_')
-    if ($key.Length -gt 120) { $key = $key.Substring(0, 120) }
+    $key = Get-StatsKey $tip $grup $n $sehir $mesafe $cins
     $file = Join-Path $dir ('istatistik-' + $key + '.json')
     $cached = $null
     if (Test-Path $file) { try { $cached = ([System.IO.File]::ReadAllText($file, [System.Text.Encoding]::UTF8) | ConvertFrom-Json) } catch {} }
@@ -435,41 +539,6 @@ yukle(P.n);
     return $h.Replace('__TIPH__', $tipH).Replace('__GRUPH__', $grupH).Replace('__TIPJ__', $tipJ).Replace('__GRUPJ__', $grupJ).Replace('__N__', [string]$n).Replace('__SEHIRJ__', $sehir).Replace('__SADIJ__', $sadiJ)
 }
 
-function Build-StatsHtml([string]$tip, [string]$grup, [int]$n) {
-    $script:StatsKosu = $n
-    $race = [pscustomobject]@{ Tip=$tip; Grup=$grup; SehirId=-1; Sehir=''; Pist=''; Mesafe=0; MesafeBand=$mesafe; CinsiyetId=$cins; HizliField=[bool]($hizliField -or $mesafe -or $cins -or $grup) }
-    $s = $null
-    if ($queryOptions) { $s = Build-RaceTypeStats $race $queryOptions }
-    $tipH = [System.Net.WebUtility]::HtmlEncode($tip)
-    $grupH = [System.Net.WebUtility]::HtmlEncode($grup)
-    $parts = @()
-    $parts += "<!doctype html><html lang='tr'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>$tipH istatistigi</title><style>"
-    $parts += ":root{--bg:#0f1115;--card:#171a21;--line:#2a3140;--ink:#e8ecf1;--mut:#98a2b3;--acc:#4f8cff}*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial;background:var(--bg);color:var(--ink);padding:20px}.wrap{max-width:900px;margin:0 auto}a{color:var(--acc)}h1{font-size:20px;margin:0 0 4px}h3{font-size:13px;color:var(--mut);margin:18px 0 8px;text-transform:uppercase;letter-spacing:.04em}.kpi{display:flex;flex-wrap:wrap;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.kpi div{font-size:13px;color:var(--mut)}.kpi b{display:block;font-size:20px;color:var(--ink)}.bars{display:flex;flex-direction:column;gap:6px}.bar{display:grid;grid-template-columns:80px 1fr 60px;gap:8px;align-items:center;font-size:13px}.track{height:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}.fill{display:block;height:100%;background:var(--acc)}.num{text-align:right}.mut{color:var(--mut);font-size:12px}.sizebtn{display:inline-block;padding:5px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none;margin:0 6px 0 0;font-size:12.5px}.sizebtn.sel{background:var(--acc);color:#fff;border-color:var(--acc)}</style></head><body><div class='wrap'>"
-    $parts += "<p><a href='/'>&larr; Uygulamaya dön</a></p><h1>$tipH $grupH — genel istatistik</h1><p class='mut'>TJK geçmiş sonuçlarından hesaplanır.</p>"
-    $sizes = ''
-    foreach ($k in @(20,50,100,200)) { $cls = if ($k -eq $n) { 'sel' } else { '' }; $sizes += "<a class='sizebtn $cls' href='/istatistik?tip=$([uri]::EscapeDataString($tip))&grup=$([uri]::EscapeDataString($grup))&n=$k'>son $k</a>" }
-    $parts += "<div>$sizes</div>"
-    if (-not $s) { $parts += "<p class='mut'>İstatistik servisi kullanılamıyor (TJK sorgu seçenekleri alınamadı).</p>" }
-    elseif ($s.Hata) { $parts += "<p class='mut'>" + ([System.Net.WebUtility]::HtmlEncode($s.Hata)) + "</p><p class='mut'>TJK yoğun olabilir; birkaç dakika sonra tekrar deneyin.</p>" }
-    else {
-        $sk = $s.Siklet
-        $skTxt = if ($sk) { ("{0} kg" -f $sk.Ortalama) } else { '—' }
-        $skRange = if ($sk) { ("{0}-{1} kg" -f $sk.Min, $sk.Max) } else { '—' }
-        $parts += "<div class='kpi'>"
-        $parts += "<div>Koşu sayısı <b>$($s.KosuSayisi)</b></div>"
-        $parts += "<div>Favori kazanma <b>%$($s.FavoriKazanma)</b></div>"
-        $parts += "<div>Sürpriz <b>%$($s.SurprizOran)</b></div>"
-        $parts += "<div>En yüksek HP kazandı <b>%$($s.EnYuksekHpKazanma)</b></div>"
-        $parts += "<div>En düşük HP kazandı <b>%$($s.EnDusukHpKazanma)</b></div>"
-        $parts += "<div>Ort. sıklet <b>$skTxt</b></div>"
-        $parts += "</div><h3>Kazananların HP dağılımı (yüksekten düşüğe)</h3><div class='bars'>"
-        if ($s.HpBantlari) { foreach ($b in $s.HpBantlari) { $w = [int]$b.Oran; $parts += "<div class='bar'><span>$($b.Bant)</span><span class='track'><span class='fill' style='width:$w%'></span></span><span class='num'>%$($b.Oran)</span></div>" } }
-        $parts += "</div><p class='mut'>Kazanan sıklet aralığı: $skRange · Örnek: son $($s.KosuSayisi) koşu</p>"
-    }
-    $parts += "</div></body></html>"
-    return ($parts -join "")
-}
-
 function Build-RaceAnalysis([string]$tarih, [string]$kosu, [string]$sehirId, [string]$ad, [switch]$AllowStatsBuild) {
     $esc = [uri]::EscapeDataString($tarih)
     $sid = 0; [void][int]::TryParse($sehirId, [ref]$sid)
@@ -527,6 +596,94 @@ function Build-RaceAnalysis([string]$tarih, [string]$kosu, [string]$sehirId, [st
     }
 }
 
+# ===== Model performansı (geriye dönük test) =====
+# veri\gun-*.json dosyalarındaki Konsensüs + AGF + sonuç/ganyan verisinden modelin
+# geçmiş isabetini, piyasa (AGF favorisi) ile karşılaştırmasını ve birim bahis
+# getirisini hesaplar. Sonuç 30 dakika veri\performans.json önbelleğinde tutulur.
+function Build-Performance {
+    $dir = Join-Path $script:Root 'veri'
+    $outFile = Join-Path $dir 'performans.json'
+    if (Test-Path $outFile) {
+        try {
+            if (((Get-Date) - (Get-Item $outFile).LastWriteTime).TotalMinutes -lt 30) {
+                return (([IO.File]::ReadAllText($outFile, [Text.Encoding]::UTF8)) | ConvertFrom-Json)
+            }
+        } catch {}
+    }
+    $files = @(Get-ChildItem $dir -Filter 'gun-*.json' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^gun-\d{8}\.json$' } | Sort-Object Name)
+    $tKosu = 0; $tM = 0; $tM2 = 0; $tP = 0; $tS = 0; $tSKosu = 0; $tUyum = 0
+    $tMr = 0.0; $nMg = 0; $tPr = 0.0; $nPg = 0
+    $gunOut = @()
+    foreach ($f in $files) {
+        try { $g = ([IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)) | ConvertFrom-Json } catch { continue }
+        $gKosu = 0; $gM = 0; $gM2 = 0; $gP = 0; $gS = 0; $gSKosu = 0; $gUyum = 0
+        foreach ($c in @($g.Sehirler)) {
+            foreach ($r in @($c.Kosular)) {
+                $atl = @($r.Atlar)
+                if (-not $atl.Count) { continue }
+                $kaz = @($atl | Where-Object { $_.Sonuc -ne $null -and ([string]$_.Sonuc).Trim() -eq '1' })
+                $biten = @($atl | Where-Object { $_.Sonuc -ne $null -and ([string]$_.Sonuc) -match '^\d+$' })
+                # Sonucu tam yayınlanmış koşular: en az 3 biten at ve kazanan belli.
+                if (-not $kaz.Count -or $biten.Count -lt 3) { continue }
+                $kon = @($r.Konsensus)
+                if (-not $kon.Count) { continue }
+                $win = $kaz[0]
+                $model1 = [string]$kon[0].At
+                $model2 = if ($kon.Count -gt 1) { [string]$kon[1].At } else { '' }
+                $gny = 0.0
+                try { $gny = [double]((([string]$win.Gny).Trim() -replace '\s', '') -replace ',', '.') } catch { $gny = 0.0 }
+                if ($gny -le 1) { $gny = 0.0 }
+                $agfAt = @($atl | Where-Object { ([string]$_.AgfRank) -eq '1' })
+                $agf1 = if ($agfAt.Count) { [string]$agfAt[0].At } else { '' }
+                $secim1 = ''
+                try {
+                    $on = @($r.Secim.Onculer)
+                    if ($r.Secim -and $on.Count) { $secim1 = [string]$on[0].At }
+                } catch {}
+                $gKosu++
+                $mHit = ([string]$win.At -eq $model1)
+                if ($mHit) { $gM++ }
+                if ($mHit -or ([string]$win.At -eq $model2)) { $gM2++ }
+                if ($agf1 -ne '' -and [string]$win.At -eq $agf1) { $gP++ }
+                if ($secim1) { $gSKosu++; if ([string]$win.At -eq $secim1) { $gS++ } }
+                if ($model1 -and $agf1) { if ($model1 -eq $agf1) { $gUyum++ } }
+                # Birim bahis getirisi (yalnız ganyanı bilinen koşularda)
+                if ($gny -gt 0) {
+                    $nMg++
+                    if ($mHit) { $tMr += ($gny - 1.0) } else { $tMr -= 1.0 }
+                    if ($agf1) { $nPg++; if ($agf1 -eq [string]$win.At) { $tPr += ($gny - 1.0) } else { $tPr -= 1.0 } }
+                }
+            }
+        }
+        if ($gKosu -gt 0) {
+            $tKosu += $gKosu; $tM += $gM; $tM2 += $gM2; $tP += $gP; $tS += $gS; $tSKosu += $gSKosu; $tUyum += $gUyum
+            $gunOut += [pscustomobject]@{
+                Tarih = [string]$g.Tarih; Kosu = $gKosu; ModelIsabet = $gM; Ilk2 = $gM2
+                PiyasaIsabet = $gP; SecimIsabet = $gS; SecimKosu = $gSKosu; Uyum = $gUyum
+            }
+        }
+    }
+    $pct = { param($a, $b) if ($b -gt 0) { [math]::Round(100.0 * $a / $b, 1) } else { $null } }
+    $out = [pscustomobject]@{
+        SonGuncelleme = [DateTime]::UtcNow.AddHours(3).ToString('dd.MM.yyyy HH:mm')
+        GunSayisi     = $files.Count
+        KosuSayisi    = $tKosu
+        SecimKosuSayisi = $tSKosu
+        ModelIsabet   = & $pct $tM $tKosu
+        ModelIlk2     = & $pct $tM2 $tKosu
+        PiyasaIsabet  = & $pct $tP $tKosu
+        SecimIsabet   = & $pct $tS $tSKosu
+        Uyum          = & $pct $tUyum $tKosu
+        ModelGanyanKosu = $nMg
+        ModelGetiri   = & $pct $tMr $nMg
+        PiyasaGetiri  = & $pct $tPr $nPg
+        Gunler        = $gunOut
+    }
+    try { [IO.File]::WriteAllText($outFile, (To-JsonSafe $out), (New-Object Text.UTF8Encoding($false))) } catch {}
+    return $out
+}
+
 function Send-File($stream, [string]$path, [string]$ctype, [int]$maxAge = 86400) {
     if (-not (Test-Path $path)) { Send-Response $stream 404 'text/plain' 'bulunamadi'; return }
     $bytes = [System.IO.File]::ReadAllBytes($path)
@@ -540,7 +697,7 @@ function Send-File($stream, [string]$path, [string]$ctype, [int]$maxAge = 86400)
 
 function Send-Response($stream, [int]$code, [string]$ctype, [string]$body) {
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($body)
-    $status = if ($code -eq 200) { 'OK' } elseif ($code -eq 404) { 'Not Found' } else { 'OK' }
+    $status = if ($code -eq 200) { 'OK' } elseif ($code -eq 204) { 'No Content' } elseif ($code -eq 404) { 'Not Found' } elseif ($code -eq 503) { 'Service Unavailable' } elseif ($code -eq 500) { 'Server Error' } else { 'OK' }
     $header = "HTTP/1.1 $code $status`r`nContent-Type: $ctype; charset=utf-8`r`nContent-Length: $($bytes.Length)`r`nConnection: close`r`nCache-Control: no-store`r`n`r`n"
     $hb = [System.Text.Encoding]::ASCII.GetBytes($header)
     $stream.Write($hb, 0, $hb.Length)
@@ -561,8 +718,22 @@ function Handle-Client($client, $config) {
         $script:winsCache = @{}; $script:histCache = @{}; $script:statsCache = @{}
         $script:Hizli = $false; $script:MaxRace = 0; $script:UseCacheOnly = $false
         $script:Yabanci = $false
+        # Bayat-sun + arkadan-tazele kolu yalniz canli sunucuda aktif olsun diye
+        # portu not al (yayin ureticisi / isitma runspace'i bu kola girmez).
+        try { $script:Port = [int]$client.Client.LocalEndPoint.Port } catch { $script:Port = $null }
+        if (-not $script:Port) { try { $script:Port = [int]$client.Client.LocalPort } catch {} }
+        if (-not $script:Port) {
+            # Son cares: dinleyen atyarisi portunu bul (8770-8790)
+            try {
+                $lc = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+                      Where-Object { $_.LocalPort -ge 8770 -and $_.LocalPort -le 8790 } | Select-Object -First 1
+                if ($lc) { $script:Port = [int]$lc.LocalPort }
+            } catch {}
+        }
 
         $stream = $client.GetStream()
+        # Yarım kalan bağlantı runspace'i sonsuz bloklamasın (slowloris koruması).
+        try { $client.ReceiveTimeout = 30000 } catch {}
         $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::ASCII)
         $requestLine = $reader.ReadLine()
         if (-not $requestLine) { return }
@@ -608,7 +779,7 @@ function Handle-Client($client, $config) {
             $tarih = Resolve-Tarih $params['tarih']
             $hizli = ($params['hizli'] -eq '1')
             $script:Yabanci = ($params['yabanci'] -eq '1')
-            $payload = Build-Payload $tarih $hizli
+            $payload = Build-Payload $tarih $hizli ($params['tazele'] -eq '1')
             if (-not $payload) {
                 $d = [datetime]::MinValue
                 $isToday = $false
@@ -648,9 +819,13 @@ function Handle-Client($client, $config) {
         } elseif ($path -eq '/istatistik') {
             $tip = $params['tip']; $grup = $params['grup']; $n = 100
             if ($params['n']) { [void][int]::TryParse($params['n'], [ref]$n) }
-            Send-Response $stream 200 'text/html' (Build-StatsShell $tip $grup $n $params['sehir'] $params['sadi'])
+            # sehir doğrulanmadan JS içine gömülüyordu (XSS): yalnız sayı kabul et.
+            $sehirP = [string]$params['sehir']
+            if ($sehirP -notmatch '^-?\d+$') { $sehirP = '-1' }
+            Send-Response $stream 200 'text/html' (Build-StatsShell $tip $grup $n $sehirP $params['sadi'])
         } elseif ($path -eq '/api/jokeyler') {
-            $sid = $params['sehir']
+            $sid = [string]$params['sehir']
+            if ($sid -notmatch '^-?\d+$') { $sid = '-1' }   # çöp değer TJK URL'ine girmesin
             $yil = if ($params['yil']) { $params['yil'] } else { $Donem }
             if ($yil -eq '-1' -or $yil -notmatch '^\d{4}$') { $yil = $Donem }
             # 12 aylik pencere: eski yil dosyalari birikmesin (400 gunden eski jokey onbellegi silinir)
@@ -665,6 +840,18 @@ function Handle-Client($client, $config) {
             $tab = @(Get-JockeyTable $sid $yil)
             $kullanilan = $yil
             if (-not $tab.Count -and $yil -ne '-1') { $tab = @(Get-JockeyTable $sid '-1'); $kullanilan = '-1' }
+            # TJK canliya ulasilamazsa diskteki 12 saatlik matris onbellegini kullan.
+            if (-not $tab.Count) {
+                foreach ($cy in @($yil, '-1', $Donem)) {
+                    $vf = Join-Path (Join-Path $script:Root 'veri') ("jokey-tablo-$cy-$sid.json")
+                    if (-not (Test-Path $vf)) { continue }
+                    try {
+                        $co = Get-Content $vf -Raw -Encoding UTF8 | ConvertFrom-Json
+                        $ct = @($co.Jokeyler)
+                        if ($ct.Count) { $tab = $ct; $kullanilan = [string]$cy; break }
+                    } catch {}
+                }
+            }
             Send-Response $stream 200 'application/json' (To-JsonSafe ([pscustomobject]@{ SehirId=$sid; Yil=$kullanilan; Jokeyler=$tab }))
         } elseif ($path -eq '/api/jokey-tablo') {
             # Jokey x hipodrom matrisi icin tek sehrin tablosu (diskte 12 saat saklanir).
@@ -676,17 +863,21 @@ function Handle-Client($client, $config) {
             if (-not (Test-Path $vdir)) { New-Item -ItemType Directory -Path $vdir -Force | Out-Null }
             $dosya = Join-Path $vdir ("jokey-tablo-$yil-$sid.json")
             $taze = $false
+            $staleObj = $null
             if (Test-Path $dosya) {
                 try {
                     $age = ((Get-Date) - (Get-Item $dosya).LastWriteTime).TotalHours
                     $taze = ($age -lt 12)
+                    try { $staleObj = Get-Content $dosya -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
                 } catch {}
             }
             if ($taze) {
                 Send-Response $stream 200 'application/json' ([IO.File]::ReadAllText($dosya, [Text.Encoding]::UTF8))
             } else {
                 $fail = Get-StatsFailUntil $dosya
-                if ($fail -and $fail -gt (Get-Date)) {
+                if ($fail -and $fail -gt (Get-Date) -and $staleObj) {
+                    Send-Response $stream 200 'application/json' (To-JsonSafe $staleObj)
+                } elseif ($fail -and $fail -gt (Get-Date)) {
                     $bekle = [pscustomobject]@{ SehirId=$sid; Yil=$yil; Jokeyler=@(); Hata=$true; Mesaj=("TJK şu an yanıt vermiyor; {0:HH:mm} sonrası tekrar denenecek." -f $fail) }
                     Send-Response $stream 200 'application/json' (To-JsonSafe $bekle)
                 } else {
@@ -697,6 +888,8 @@ function Handle-Client($client, $config) {
                         try { [IO.File]::WriteAllText($dosya, $body, (New-Object Text.UTF8Encoding($false))) } catch {}
                         Clear-StatsFail $dosya
                         Send-Response $stream 200 'application/json' $body
+                    } elseif ($staleObj) {
+                        Send-Response $stream 200 'application/json' (To-JsonSafe $staleObj)
                     } else {
                         Set-StatsFail $dosya 15
                         $bekle = [pscustomobject]@{ SehirId=$sid; Yil=$yil; Jokeyler=@(); Hata=$true; Mesaj='TJK yanıt vermedi; biraz sonra tekrar denenecek.' }
@@ -719,6 +912,7 @@ function Handle-Client($client, $config) {
         } elseif ($path -eq '/api/istatistik') {
             $tip = $params['tip']; $grup = $params['grup']; $n = 100
             if ($params['n']) { [void][int]::TryParse($params['n'], [ref]$n) }
+            if ($n -lt 1) { $n = 1 }; if ($n -gt 200) { $n = 200 }   # 0/negatif değer 5 yıllık tam taramayı tetiklemesin
             $uret = ($params['uret'] -eq '1')
             $mesafeB = [string]$params['mesafe']; $cinsB = [string]$params['cins']
             $hizliF = ($params['hizli'] -eq '1')
@@ -782,12 +976,24 @@ function Handle-Client($client, $config) {
                 })
             }
             Send-Response $stream 200 'application/json' (To-JsonSafe ([pscustomobject]@{ Sehirler = $liste }))
+        } elseif ($path -eq '/api/performans') {
+            # Modelin geçmiş performansı: konsensüs vs AGF favorisi, isabet ve getiri.
+            $res = $null
+            try { $res = Build-Performance } catch {}
+            if ($res) { Send-Response $stream 200 'application/json' (To-JsonSafe $res) }
+            else { Send-Response $stream 200 'application/json' '{"Hata":"performans hesaplanamadi"}' }
+        } elseif ($path -eq '/performans' -or $path -eq '/performans.html') {
+            Send-File $stream (Join-Path $script:Root 'performans.html') 'text/html; charset=utf-8' 0
         } elseif ($path -eq '/turler') {
             Send-File $stream (Join-Path $script:Root 'turler.html') 'text/html; charset=utf-8' 0
         } elseif ($path -eq '/jokeyler' -or $path -eq '/jokeyler.html') {
             Send-File $stream (Join-Path $script:Root 'jokeyler.html') 'text/html; charset=utf-8' 0
         } elseif ($path -eq '/jokey-matris' -or $path -eq '/jokey-matris.html') {
             Send-File $stream (Join-Path $script:Root 'jokey-matris.html') 'text/html; charset=utf-8' 0
+        } elseif ($path -match '^/_test_[A-Za-z0-9_-]+\.html$') {
+            # Gecici denetim rotasi: yalniz kokteki _test_*.html probe dosyalarini
+            # sunar (dosyalar silindiginde kendiliginden 404'e duser).
+            Send-File $stream (Join-Path $script:Root $path.Substring(1)) 'text/html; charset=utf-8' 0
         } elseif ($path -eq '/turler.html') {
             Send-File $stream (Join-Path $script:Root 'turler.html') 'text/html; charset=utf-8' 0
         } elseif ($path -eq '/tam') {

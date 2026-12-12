@@ -1,4 +1,4 @@
-param([int]$N = 50, [int]$Adet = 50)
+﻿param([int]$N = 50, [int]$Adet = 50)
 # Kuyruktaki ve bugunun istatistik anahtarlarini arka planda uretir.
 # Istek aninda TJK taramasi yapilmaz; sayfa "hazirlaniyor" der, bu script doldurur.
 
@@ -29,6 +29,31 @@ if (-not $port) {
 }
 if (-not $port) { Log 'doldur: sunucu baslatilamadi'; return }
 $Base = "http://127.0.0.1:$port"
+
+# Kalici gecersiz tip x kategori kombinasyonlari: TJK'da karsiligi olmayan isler
+# her calismada bastan enumeration edilip bosuna denenmesin. Kalici listede
+# olan anahtar atlanir; kalici hataya dusen is listeye eklenir.
+$blokeDosya = Join-Path $veri 'kombinasyon-bloke.txt'
+$bloke = @{}
+if (Test-Path $blokeDosya) {
+    foreach ($bl in @(Get-Content $blokeDosya -Encoding UTF8)) {
+        $bl = ([string]$bl).Trim(); if ($bl) { $bloke[$bl] = $true }
+    }
+}
+function BlokeAnahtar($is) { ('{0}|{1}|{2}' -f $is.Tip, $is.Grup, $is.Sehir) }
+function BlokeyeEkle($is) {
+    $k = BlokeAnahtar $is
+    if (-not $bloke.ContainsKey($k)) {
+        $bloke[$k] = $true
+        try { Add-Content -Path $blokeDosya -Value $k -Encoding utf8 } catch {}
+        Log ('doldur: kalici blokeye alindi: ' + $k)
+    }
+}
+# Negatif onbellek cogunu temizle: 3 gunden eski .hata damgalari anlamsizlasti.
+try {
+    $eskiHata = @(Get-ChildItem $veri -Filter '*.hata' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-3) })
+    if ($eskiHata.Count) { $eskiHata | Remove-Item -Force -ErrorAction SilentlyContinue; Log ('doldur: {0} eski .hata temizlendi' -f $eskiHata.Count) }
+} catch {}
 
 # 1) Kuyruktakiler
 $q = Join-Path $veri 'kuyruk.txt'
@@ -133,7 +158,20 @@ Log ('doldur: {0} is' -f $isler.Count)
 
 # Once tamamlanmis/gecerli olanlari atla
 $basarili = 0; $atlanan = 0; $hata = 0; $sayac = 0
+$hataSayac = @{}   # kuyruk kaydı -> art arda başarısızlık sayısı
 foreach ($is in $isler) {
+    # Kalici blokedeki isler bütçeden yemeksin; kuyrukta kalmis sa düştür.
+    if ($bloke.ContainsKey((BlokeAnahtar $is))) {
+        $atlanan++
+        if ($is.Kaynak -eq 'kuyruk') {
+            $isimB = ('{0}|{1}|{2}|{3}|{4}|{5}' -f $is.Tip, $is.N, $is.Sehir, $is.Grup, $is.Mesafe, $is.Cins)
+            if (Test-Path $q) {
+                $kalanB = @(Get-Content $q -Encoding UTF8 | Where-Object { $_.Trim() -ne $isimB })
+                Set-Content -Path $q -Value $kalanB -Encoding utf8
+            }
+        }
+        continue
+    }
     $sayac++
     if ($sayac -gt $Adet) { break }
     $isim = ('{0}|{1}|{2}|{3}|{4}|{5}' -f $is.Tip, $is.N, $is.Sehir, $is.Grup, $is.Mesafe, $is.Cins)
@@ -150,12 +188,30 @@ foreach ($is in $isler) {
             }
         } else {
             $atlanan++
-            Log ("doldur ..: {0} / sehir {1} -> {2}" -f $is.Tip, $is.Sehir, $o.Hata)
-            # TJK'da karsiligi olmayan tip: kuyrukta sonsuz tekrar etmesin
-            if ([string]$o.Hata -match 'ayrıştırılamadı|ayristirilamadi|bulunamadı|bulunamadi') {
+            # Neden boş kaldığını da yaz: Hazirlaniyor/Mesaj alanları loglanmıyordu,
+            # toplama ölü görünüyordu.
+            $durum = [string]$o.Hata
+            if (-not $durum -and $o.Mesaj) { $durum = [string]$o.Mesaj }
+            if (-not $durum -and $o.Hazirlaniyor) { $durum = 'hazirlaniyor (TJK yanıt vermedi)' }
+            if (-not $durum) { $durum = ('kosu=' + $o.KosuSayisi) }
+            Log ("doldur ..: {0} / sehir {1} -> {2}" -f $is.Tip, $is.Sehir, $durum)
+            # TJK'da karsiligi olmayan tip: kuyrukta sonsuz tekrar etmesin.
+            # "Koşu tipi eşlenemedi" mesajı da zehir kaydıydı — temizlenmiyordu.
+            if ($durum -match 'ayrıştırılamadı|ayristirilamadi|bulunamadı|bulunamadi|eşlenemedi|eslenemedi') {
+                BlokeyeEkle $is
                 if (Test-Path $q) {
                     $kalan = @(Get-Content $q -Encoding UTF8 | Where-Object { $_.Trim() -ne $isim })
                     Set-Content -Path $q -Value $kalan -Encoding utf8
+                }
+            } elseif ($is.Kaynak -eq 'kuyruk') {
+                # Aynı kuyruk kaydı 5 kez başarısız olursa düşür (sonsuz döngüye girmesin).
+                $hataSayac[$isim] = 1 + [int]$hataSayac[$isim]
+                if ($hataSayac[$isim] -ge 5) {
+                    if (Test-Path $q) {
+                        $kalan = @(Get-Content $q -Encoding UTF8 | Where-Object { $_.Trim() -ne $isim })
+                        Set-Content -Path $q -Value $kalan -Encoding utf8
+                    }
+                    Log ("doldur: kuyruk kaydı 5 kez başarısız, düşürüldü: {0}" -f $isim)
                 }
             }
         }
