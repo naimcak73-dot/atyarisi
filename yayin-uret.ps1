@@ -245,7 +245,7 @@ if ($payload) {
                     # yeniden üret; yoksa dosyayı koru (yeniden hesaplama yavaş).
                     $eski = ''
                     try { $eski = [IO.File]::ReadAllText($hedef, [Text.Encoding]::UTF8) } catch {}
-                    if (($eski -match '"Idman"') -and ($eski -match '"Biliniyor"') -and ($eski -match '"Secim"') -and ($eski -match '"IkiliKural"')) { continue }
+                    if (($eski -match '"Idman"') -and ($eski -match '"Biliniyor"') -and ($eski -match '"Secim"') -and ($eski -match '"IkiliKural"') -and ($eski -match '"ZBirinci"')) { continue }
                 }
                 # istatistigi sifirdan hesaplamak dakikalar suruyor; butce dolduysa
                 # onbellekten oku, eksikse kuyruga at (sayfa "Hazirlaniyor" gosterir)

@@ -1,5 +1,8 @@
 ﻿param(
-    [string]$Tarih = (Get-Date).ToString('dd/MM/yyyy', $script:CIV),
+    # Parametre varsayılanı gövdedeki $script:CIV atanmadan değerlendirildiği için
+    # invariant kültürle sabitlenir; yoksa tr-TR makinede "11.12.2026" üretilir
+    # ve tüm dd/MM/yyyy ParseExact zinciri sessizce bozulur.
+    [string]$Tarih = (Get-Date).ToString('dd/MM/yyyy', [System.Globalization.CultureInfo]::InvariantCulture),
     [string]$Sehir = "",
     [switch]$Hizli,
     [switch]$UseCacheOnly,
@@ -105,7 +108,14 @@ function Invoke-Tjk {
             $script:LastFetch = Get-Date
             $bytes = $resp.RawContentStream.ToArray()
             $text = [System.Text.Encoding]::UTF8.GetString($bytes)
-            [System.IO.File]::WriteAllText($file, $text, (New-Object System.Text.UTF8Encoding($false)))
+            # Önbellek yazımı atomik + ayrı try/catch: başka bir runspace aynı dosyayı
+            # kilitlediğinde oluşan IOException ağ hatası sanılıp kategori bloklanmasın.
+            try {
+                $tmp = "$file.tmp"
+                [System.IO.File]::WriteAllText($tmp, $text, (New-Object System.Text.UTF8Encoding($false)))
+                try { Move-Item -LiteralPath $tmp -Destination $file -Force -ErrorAction Stop }
+                catch { try { Remove-Item $tmp -Force -ErrorAction SilentlyContinue } catch {} }
+            } catch {}
             $script:FailStreak[$Cat] = 0
             return $text
         } catch {
@@ -253,13 +263,16 @@ function Get-Races([string]$html, [int]$sehirId, [string]$sehirAdi) {
             $yasTxt = Strip-Tags (M1 $r 'GunlukYarisProgrami-Yas[^>]*>\s*([^<]*)<')
             $yasNum = $null
             if ($yasTxt -match '(\d{1,2})') { $yasNum = [int]$Matches[1] }
+            # Sira hücresi yoksa 0 değil null olsun: 0, ikili geçme sıralamasında
+            # satırı yanıltıcı biçimde en öne çıkarıyordu.
+            $siraNo = Parse-Num (M1 $r 'GunlukYarisProgrami-SiraId[^>]*>\s*([^<]*)<')
             $horses += [pscustomobject]@{
-                Sira     = [int](Parse-Num (M1 $r 'GunlukYarisProgrami-SiraId[^>]*>\s*([^<]*)<'))
+                Sira     = $(if ($siraNo) { [int]$siraNo } else { $null })
                 AtId     = $atId
                 At       = (Strip-Tags $atAdi)
                 Yas      = $yasTxt
                 YasRakam = $yasNum
-                Kilo     = Parse-Num (M1 $r 'GunlukYarisProgrami-Kilo[^>]*>\s*([^<]*)<')
+                Kilo     = First-Num (M1 $r 'GunlukYarisProgrami-Kilo[^>]*>\s*([^<]*)<')
                 KiloText = (Strip-Tags (M1 $r 'GunlukYarisProgrami-Kilo[^>]*>\s*([^<]*)<'))
                 Baba     = (Url-Decode (M1 $r 'QueryParameter_BabaAdi=([^"&]+)'))
                 Anne     = (Url-Decode (M1 $r 'QueryParameter_AnneAdi=([^"&]+)'))
@@ -326,7 +339,7 @@ function Get-HorseHistory([string]$html) {
             PistHam  = $pistCell
             Sira     = $sira
             Derece   = Strip-Tags $tds[5].Groups[1].Value
-            Kilo     = Parse-Num (Strip-Tags $tds[6].Groups[1].Value)
+            Kilo     = First-Num (Strip-Tags $tds[6].Groups[1].Value)
             Jokey    = Strip-Tags $tds[8].Groups[1].Value
             Gny      = Strip-Tags $tds[10].Groups[1].Value
             HP       = Parse-Num (Strip-Tags $tds[16].Groups[1].Value)
@@ -677,8 +690,16 @@ function Build-Distance($race, $histCache) {
             $a = (Clean-Name ([string]$son.Sehir)); $b = (Clean-Name ([string]$race.Sehir))
             $ayniSehir = ($a -eq $b) -or ($a -like "*$b*") -or ($b -like "*$a*")
         }
+        # Zemin + mesafe karinesi: bugunku pistte ve mesafenin +-100 m'sinde
+        # kac kosu / kac birincilik var (kullanicinin "bu zemin + bu mesafe" sutunu).
+        $zemin = [string]$race.Pist
+        $zeminli = @()
+        if ($zemin) { $zeminli = @($runs | Where-Object { $_.Pist -eq $zemin -and [math]::Abs([int]$_.Mesafe - $target) -le 100 }) }
         $res[$h.AtId] = [pscustomobject]@{
             Mesafe        = $target
+            Zemin         = $zemin
+            ZKosu         = $zeminli.Count
+            ZBirinci      = @($zeminli | Where-Object { [int]$_.Sira -eq 1 }).Count
             Kosu          = $exact.Count
             Birinci       = @($exact | Where-Object { [int]$_.Sira -eq 1 }).Count
             IlkUc         = @($exact | Where-Object { [int]$_.Sira -ge 1 -and [int]$_.Sira -le 3 }).Count
@@ -1018,7 +1039,9 @@ function Build-Consensus($race, $surf, $h2h, $jockeyRank, $form) {
         if ($jr -and $jr.Birincilik -ne $null) { $js = 15 * ($jr.Birincilik / [math]::Max(1,$maxWins)); $parts['Jokey'] = [math]::Round($js,0); $score += $js }
         $h2 = ($h2h.Liste | Where-Object { $_.AtId -eq $h.AtId } | Select-Object -First 1)
         if ($h2 -and $h2.Net -gt 0) { $hs = [math]::Min(10, $h2.Net * 2); $parts['Gecme'] = $hs; $score += $hs }
-        $res += [pscustomobject]@{ At=$h.At; Puan=[math]::Round($score,0); Bilesenler=$parts }
+        # Bileşenler toplamı 85 (HP 25 + Form 20 + Pist 15 + Jokey 15 + İkili 10);
+        # puan 100'e normalize edilir ki "85/100" yanılgısı olmasın.
+        $res += [pscustomobject]@{ At=$h.At; Puan=[math]::Round($score*100/85,0); Bilesenler=$parts }
     }
     return @($res | Sort-Object @{Expression='Puan';Descending=$true})
 }
