@@ -46,6 +46,14 @@ function YazJson([string]$path, $obj) {
     [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 function Log($m) { Write-Host ("[uret] " + $m) }
+# TJK 429/bakim aninda Build-Payload "iskelet" dondurur (tarih var, 0 sehir).
+# Bunsa gercek veri sayilmaz: yazilirsa yayindaki saglam veriyi siler (18-19.12 olumu).
+function BosPayload($p) {
+    if (-not $p) { return $true }
+    $s = 0
+    foreach ($d in @($p.Tarihler)) { $s += @($d.Sehirler).Count }
+    return ($s -eq 0)
+}
 
 # --- sorgu secenekleri (tur listesi, sehir listesi) ---
 $qHtml = Invoke-Tjk "$script:Base/TR/YarisSever/Query/Page/KosuSorgulama" -TimeoutSec 25 -Retries 2
@@ -70,7 +78,23 @@ $tarih = $bugun.ToString('dd/MM/yyyy', $script:CIV)
 # 45 dk sinirina yaklastiriyordu). Jokey sirasi ve detaylar istemci tarafinda
 # /api/jokeyler + analiz dosyalarindan tamamlanir.
 $payload = Build-Payload $tarih $true
+if ($payload -and (BosPayload $payload)) { Log "gun verisi BOS iskelet (TJK 429/bakim?) - bos veri YAZILMAYACAK, depodaki saglam kopya korunacak"; $payload = $null }
 if (-not $payload) { Log "gun verisi alinamadi"; }
+if (-not $payload) {
+    # gh-pages sifirdan kurulur; bu run gun verisi uretmezse gun.json siteden silinir
+    # ("veri alinamadi" 18-19.12 olumu). Once depodaki gun.json'u, yoksa en yeni
+    # saglam gun-YYYYMMDD.json'u gun.json olarak yayina koy. Gercek gun dosyalari
+    # yuzlerce KB'dir; TJK 429 iskeletleri ~300 bayt olur - boyut elegesi bunu ayirir.
+    $kaynakG = $null
+    $gkYedek = Join-Path $yerelVeri 'gun.json'
+    if ((Test-Path $gkYedek) -and ((Get-Item $gkYedek).Length -gt 3000)) { $kaynakG = $gkYedek }
+    else {
+        $sonGun = Get-ChildItem $yerelVeri -Filter 'gun-2*.json' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'yd|yabanci' -and $_.Length -gt 3000 } | Sort-Object Name -Descending | Select-Object -First 1
+        if ($sonGun) { $kaynakG = $sonGun.FullName }
+    }
+    if ($kaynakG) { Copy-Item $kaynakG (Join-Path $veri 'gun.json') -Force; Log ("gun.json son saglam kopyadan korundu: " + (Split-Path -Leaf $kaynakG)) }
+    else { Log "UYARI: saglam gun yedegi yok - gun.json yayinda olmayacak" }
+}
 $gunDosya = $null
 $gunIsoList = @()
 $gunYazilan = @{}
@@ -94,7 +118,7 @@ if ($payload) {
             $yarinTarih = $yarin.ToString('dd/MM/yyyy', $script:CIV)
             $pYarin = Build-Payload $yarinTarih $true
             $beklenen = $yarin.ToString('yyyy-MM-dd')
-            if ($pYarin -and ([string]$pYarin.TarihISO) -eq $beklenen) {
+            if ($pYarin -and -not (BosPayload $pYarin) -and ([string]$pYarin.TarihISO) -eq $beklenen) {
                 $yi = $yarin.ToString('yyyyMMdd')
                 YazJson (Join-Path $veri ('gun-' + $yi + '.json')) $pYarin
                 $gunYazilan['gun-' + $yi + '.json'] = $true
@@ -112,7 +136,7 @@ if ($payload) {
             $dun = $bugun.AddDays(-1)
             $dunTarih = $dun.ToString('dd/MM/yyyy', $script:CIV)
             $pDun = Build-Payload $dunTarih $true
-            if ($pDun) {
+            if ($pDun -and -not (BosPayload $pDun)) {
                 $di = $dun.ToString('yyyyMMdd')
                 YazJson (Join-Path $veri ('gun-' + $di + '.json')) $pDun
                 $gunYazilan['gun-' + $di + '.json'] = $true
@@ -130,7 +154,7 @@ if ($payload) {
         try {
             $script:Yabanci = $true
             $yd = Build-Payload $tarih $true
-            if ($yd) {
+            if ($yd -and -not (BosPayload $yd)) {
                 $yi = $bugun.ToString('yyyyMMdd')
                 YazJson (Join-Path $veri ('gun-' + $yi + '-yd.json')) $yd
                 YazJson (Join-Path $veri 'gun-yabanci.json') $yd
@@ -181,8 +205,12 @@ if ($payload) {
     foreach ($sid in $sidler.Keys) {
         $tab = @(Get-JockeyTable $sid $script:Donem)
         if (-not $tab.Count) { $tab = @(Get-JockeyTable $sid '-1') }
-        YazJson (Join-Path $veri ('jokey-' + $sid + '-' + $script:Donem + '.json')) ([pscustomobject]@{ SehirId = $sid; Yil = $script:Donem; Jokeyler = $tab })
-        Log ("jokey $sid -> " + $tab.Count)
+        # TJK 429 run'inda bos tablo yayina yazilmasin; istemci 404'te "Tum Turkiye"ye
+        # zaten dusuyor - bos liste gosterip jokey verisi var gibi yaniltmasin.
+        if ($tab.Count) {
+            YazJson (Join-Path $veri ('jokey-' + $sid + '-' + $script:Donem + '.json')) ([pscustomobject]@{ SehirId = $sid; Yil = $script:Donem; Jokeyler = $tab })
+            Log ("jokey $sid -> " + $tab.Count)
+        } else { Log ("jokey $sid BOS - yazilmadi (TJK 429?)") }
     }
     # Tum Turkiye jokey tablosu (jokeyler sayfasindaki "Tum Turkiye" secimi icin)
     $tabTum = @(Get-JockeyTable '-1' $script:Donem)
@@ -202,19 +230,22 @@ Get-ChildItem $yerelVeri -Filter 'istatistik-*.json' -ErrorAction SilentlyContin
 # sefer sifirdan kuruluyor; bu kopya olmazsa gecmis gunler siteden silinir).
 Get-ChildItem $yerelVeri -Filter 'gun-*.json' -ErrorAction SilentlyContinue | ForEach-Object {
     # Bu calismada taze uretilen dosyayi depodaki eski kopyayla EZME.
-    if (-not $gunYazilan.ContainsKey($_.Name)) {
+    # Boyut eleği: TJK 429 iskeletleri (~300 B) yayına/depoya geri bulaşmasın;
+    # gercek gun dosyalari yuzlerce KB'dir.
+    if (-not $gunYazilan.ContainsKey($_.Name) -and $_.Length -gt 1000) {
         Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force
     }
 }
 Get-ChildItem $yerelVeri -Filter 'analiz-*.json' -ErrorAction SilentlyContinue | ForEach-Object {
-    Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force
+    if ($_.Length -gt 800) { Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force }
 }
 Get-ChildItem $yerelVeri -Filter 'jokey-*.json' -ErrorAction SilentlyContinue | ForEach-Object {
-    Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force
+    if ($_.Length -gt 500) { Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force }
 }
 # Bu calismada uretilen gun dosyalarini depoya geri yaz (is akisi main'e commit eder).
+# Ayni elegeri geri yazarken de uygula: bos iskelet depodaki saglam dosyayi ezmesin.
 Get-ChildItem $veri -Filter 'gun-*.json' -ErrorAction SilentlyContinue | ForEach-Object {
-    Copy-Item $_.FullName (Join-Path $yerelVeri $_.Name) -Force
+    if ($_.Length -gt 1000) { Copy-Item $_.FullName (Join-Path $yerelVeri $_.Name) -Force }
 }
 
 # --- model performansi: performans.html'in veri dosyasi (performans.json) ---

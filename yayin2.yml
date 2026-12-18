@@ -30,6 +30,9 @@ jobs:
           git config user.name "atyarisi-bot"
           git config user.email "bot@users.noreply.github.com"
           git add veri/istatistik-*.json veri/analiz-*.json veri/gun-*.json veri/jokey-tablo-*.json veri/jokey-yillar.json
+          # gun.json "gun-*" kalibina girmez; depoya ayrica eklenir ki TJK 429
+          # run'larinda yayin korumasi depodaki son saglam gun.json'u kullanabilsin
+          if (Test-Path veri/gun.json) { git add veri/gun.json }
           if (-not (git diff --cached --quiet)) {
             git commit -m "kutuphane guncellendi"
             git pull --rebase -X theirs
