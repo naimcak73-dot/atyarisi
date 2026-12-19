@@ -1285,8 +1285,8 @@ function jkPanelSirala(kosu, mod){
 function panelJockey(race){
   const arr=(race.JokeySira||[]).slice();
   const yd=String(race.KosuKodu||'').charAt(0)==='-' || !!race.Yabanci;
-  // Ayrintili analiz yuklenmeden bu paneli bos kutU olarak gosterme.
-  if(!arr.length && !race.__detay) return '';
+  // Panel verisi yokken KAYBOLMASIN; kullanici "kaldirildi" sanmasin (19.12).
+  if(!arr.length && !race.__detay) return `<div class="panel"><h4>Jokey başarısı</h4><div class="small">${yd?'Yurt dışı koşu — TJK bu hipodrom için jokey istatistiği yayınlamıyor.':'Veri henüz yok — TJK yoğun olabilir. Veriler gelince kendiliğinden dolar.'}</div></div>`;
   if(!arr.length) return `<div class="panel"><h4>Jokey başarısı</h4><div class="small">${yd?'Yurt dışı koşu — TJK bu hipodrom için jokey istatistiği yayınlamıyor.':'Veri yok (TJK jokey tablosu alınamadı).'}</div></div>`;
   const mod=JK_RACE_SIRA[String(race.KosuKodu)]||'D1';
   arr.sort((a,b)=>{
