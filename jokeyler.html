@@ -9,7 +9,7 @@ input,select{background:var(--card);color:var(--ink);border:1px solid var(--line
 input:focus,select:focus{outline:none;border-color:var(--acc)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;flex:1;min-height:0;display:flex;flex-direction:column}
-.tblwrap{overflow:auto;flex:1;min-height:0}.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tblwrap{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;max-height:calc(100dvh - 215px);scrollbar-gutter:stable}.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .tbl th,.tbl td{padding:7px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 .tbl th{color:var(--mut);font-size:11px;text-transform:uppercase;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--card);z-index:2}
 .tbl th.sel{color:var(--acc)}
@@ -48,8 +48,8 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 <div class="row" style="margin-top:8px">
   <label class="mut">Sırala:
     <select id="sirala">
+      <option value="galibiyet" selected>Galibiyet %</option>
       <option value="P1">Birincilik sayısı</option>
-      <option value="galibiyet">Galibiyet %</option>
       <option value="Kosu">Koşu sayısı</option>
       <option value="ilk5">İlk 5 %</option>
     </select>
@@ -65,22 +65,18 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
   <div id="durum" class="spin">Yükleniyor…</div>
   <div class="tblwrap" id="tablo" style="display:none"><table class="tbl">
     <thead><tr>
+      <th class="n">#</th>
       <th data-s="Jokey">Jokey</th>
-      <th class="n" data-s="Kosu">Koşu</th>
-      <th class="n" data-s="P1">1.</th>
-      <th class="n" data-s="D2">2.</th>
-      <th class="n" data-s="D3">3.</th>
-      <th class="n" data-s="D4">4.</th>
-      <th class="n" data-s="D5">5.</th>
-      <th class="n" data-s="ilk5">İlk 5 %</th>
       <th class="n" data-s="galibiyet">Galibiyet %</th>
+      <th class="n" data-s="ilk5">İlk 5 %</th>
+      <th class="n">Yüzdelik dilim</th>
     </tr></thead><tbody id="tbody"></tbody></table></div>
   <p class="mut" id="dipnot"></p>
   <p class="mut" id="kapsam">TJK jokey istatistiğini yıl bazında yayınlıyor; kayan 12 aylık pencere vermiyor. Bu yüzden bu yıl ve geçen yıl seçenekleri var; 400 günden eski önbellek kendiliğinden silinir.</p>
 </div>
 </div>
 <script>
-var VERI = [], ILLER = [], SIRA = 'P1', YON = -1, SEHIR = '-1', YIL = String(new Date().getFullYear());
+var VERI = [], ILLER = [], SIRA = 'galibiyet', YON = -1, SEHIR = '-1', YIL = String(new Date().getFullYear());
 function el(i){ return document.getElementById(i); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function n(x){ var v=parseInt(x,10); return isNaN(v)?0:v; }
@@ -124,17 +120,21 @@ function ciz(){
     if(SIRA === 'Jokey') return YON * a.Jokey.localeCompare(b.Jokey,'tr');
     return YON * ((a[SIRA]||0) - (b[SIRA]||0));
   });
+  var nRows = rows.length;
   el('tbody').innerHTML = rows.map(function(r, i){
-    var cls = i < 3 && SIRA === 'P1' && YON === -1 ? ' style="font-weight:600"' : '';
-    return '<tr'+cls+'><td>'+esc(r.Jokey)+'</td><td class="n">'+r.Kosu+'</td><td class="n">'+r.P1
-      +'</td><td class="n">'+r.D2+'</td><td class="n">'+r.D3+'</td><td class="n">'+r.D4+'</td><td class="n">'+r.D5
-      +'</td><td class="n">'+(r.Kosu?('%'+r.ilk5.toFixed(1)):'—')+'</td><td class="n">'+(r.Kosu?('%'+r.galibiyet.toFixed(1)):'—')+'</td></tr>';
-  }).join('') || '<tr><td colspan="9" class="mut">Kayıt yok.</td></tr>';
+    var cls = i < 3 && YON === -1 ? ' style="font-weight:600"' : '';
+    var dilim = nRows ? Math.max(1, Math.round(100 * (i + 1) / nRows)) : 0;
+    return '<tr'+cls+'><td class="n">'+(i+1)+'</td><td>'+esc(r.Jokey)+'</td>'
+      +'<td class="n">'+(r.Kosu?('%'+r.galibiyet.toFixed(1)):'—')+'</td>'
+      +'<td class="n">'+(r.Kosu?('%'+r.ilk5.toFixed(1)):'—')+'</td>'
+      +'<td class="n">'+(nRows?('Üst %'+dilim):'—')+'</td></tr>';
+  }).join('') || '<tr><td colspan="5" class="mut">Kayıt yok.</td></tr>';
   Array.prototype.forEach.call(document.querySelectorAll('.tbl th'), function(th){
-    th.className = (th.getAttribute('data-s') === SIRA ? 'sel' : '');
-    if(th.getAttribute('data-s') === 'Jokey' || ['Kosu','P1','D2','D3','D4','D5','ilk5','galibiyet'].indexOf(th.getAttribute('data-s')) >= 0) th.className += ' n';
+    var ds = th.getAttribute('data-s');
+    th.className = (ds === SIRA ? 'sel' : '');
+    if(ds === 'galibiyet' || ds === 'ilk5') th.className += ' n';
   });
-  el('dipnot').textContent = rows.length + ' jokey · ' + (minEff>0 ? ('en az '+minEff+' koşu · ') : '') + 'kaynak TJK Jokey İstatistikleri ('+YIL+') · sürüm 30.11-1';
+  el('dipnot').textContent = rows.length + ' jokey · ' + (minEff>0 ? ('en az '+minEff+' koşu · ') : '') + 'kaynak TJK Jokey İstatistikleri ('+YIL+') · sürüm 09.12-1';
 }
 
 var JK_MEM = {};   // il|yıl -> jokey listesi (sekmeler arası hızlı geçiş)
@@ -189,7 +189,7 @@ function cizIller(){
 }
 
 Array.prototype.forEach.call(document.querySelectorAll('.tbl th'), function(th){
-  th.onclick = function(){ var s = th.getAttribute('data-s'); if(SIRA === s){ YON = -YON; } else { SIRA = s; YON = (s === 'Jokey') ? 1 : -1; } var sl=el('sirala'); if(sl && ['P1','galibiyet','Kosu','ilk5'].indexOf(s)>=0){ sl.value=s; } ciz(); };
+  th.onclick = function(){ var s = th.getAttribute('data-s'); if(!s) return; if(SIRA === s){ YON = -YON; } else { SIRA = s; YON = (s === 'Jokey') ? 1 : -1; } var sl=el('sirala'); if(sl && ['P1','galibiyet','Kosu','ilk5'].indexOf(s)>=0){ sl.value=s; } ciz(); };
 });
 
 var bugun = new Date().getFullYear(), opt = '';
@@ -224,4 +224,4 @@ illeriYukle();
 
 yukle();
 </script>
-</body></html>
+<script src="soy-kanun.js" defer></script></body></html>
