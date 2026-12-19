@@ -30,6 +30,9 @@ jobs:
           git config user.name "atyarisi-bot"
           git config user.email "bot@users.noreply.github.com"
           git add veri/istatistik-*.json veri/analiz-*.json veri/gun-*.json veri/jokey-tablo-*.json veri/jokey-yillar.json
+          # gun.json "gun-*" kalibina girmez; depoya ayrica eklenir ki TJK 429
+          # run'larinda yayin korumasi depodaki son saglam gun.json'u kullanabilsin
+          if (Test-Path veri/gun.json) { git add veri/gun.json }
           if (-not (git diff --cached --quiet)) {
             git commit -m "kutuphane guncellendi"
             git pull --rebase -X theirs
@@ -41,6 +44,12 @@ jobs:
       - name: GitHub Pages dalina gonder
         shell: pwsh
         run: |
+          # Emniyet supabi: index.html uretilemediyse HIC gonderme - gh-pages'teki
+          # onceki saglam site oldugu gibi kalsin (bos run siteyi silmesin).
+          if (-not (Test-Path (Join-Path $PWD 'public\index.html'))) {
+            Write-Host "index.html yok - gh-pages korundu, bu run'da site guncellenmedi"
+            exit 1
+          }
           git config user.name "atyarisi-bot"
           git config user.email "bot@users.noreply.github.com"
           $tmp = Join-Path $env:RUNNER_TEMP "site"
