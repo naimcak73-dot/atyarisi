@@ -764,6 +764,8 @@ function Handle-Client($client, $config) {
             Send-File $stream (Join-Path $script:Root 'manifest.webmanifest') 'application/manifest+json' 0
         } elseif ($path -eq '/sw.js') {
             Send-File $stream (Join-Path $script:Root 'sw.js') 'application/javascript' 0
+        } elseif ($path -eq '/soy-kanun.js') {
+            Send-File $stream (Join-Path $script:Root 'soy-kanun.js') 'application/javascript' 0
         } elseif ($path -eq '/logo.png') {
             Send-File $stream (Join-Path $script:Root 'logo.png') 'image/png' 3600
         } elseif ($path -eq '/logo.webp') {

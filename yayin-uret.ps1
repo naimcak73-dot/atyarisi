@@ -92,6 +92,7 @@ if (-not $payload) {
         $sonGun = Get-ChildItem $yerelVeri -Filter 'gun-2*.json' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'yd|yabanci' -and $_.Length -gt 3000 } | Sort-Object Name -Descending | Select-Object -First 1
         if ($sonGun) { $kaynakG = $sonGun.FullName }
     }
+    $script:YedekGun = $kaynakG
     if ($kaynakG) { Copy-Item $kaynakG (Join-Path $veri 'gun.json') -Force; Log ("gun.json son saglam kopyadan korundu: " + (Split-Path -Leaf $kaynakG)) }
     else { Log "UYARI: saglam gun yedegi yok - gun.json yayinda olmayacak" }
 }
@@ -373,7 +374,7 @@ try {
 if ($SadeceVeri) { Log "sadece veri istendi, HTML atlandi"; return }
 
 # --- statik sayfalar ---
-foreach ($f in @('turler.html', 'jokeyler.html', 'jokey-matris.html', 'performans.html', 'sw.js', 'manifest.webmanifest', 'logo-kucuk.webp', 'logo.webp', 'logo.png')) {
+foreach ($f in @('turler.html', 'jokeyler.html', 'jokey-matris.html', 'performans.html', 'soy-kanun.js', 'sw.js', 'manifest.webmanifest', 'logo-kucuk.webp', 'logo.webp', 'logo.png')) {
     $kaynak = Join-Path $root $f
     if (Test-Path $kaynak) { Copy-Item $kaynak (Join-Path $OutDir $f) -Force }
     else { Log ("uyari: $f bulunamadi, atlandi") }
@@ -422,10 +423,24 @@ if (Test-Path (Join-Path $root 'icons')) { Copy-Item (Join-Path $root 'icons') $
 # hizli=$true: gomulu ilk veri de hizli payload olsun. Tam veri (hizli=$false)
 # TJK'da dakikalarca surup yayini 45 dk sinirina yaklastiriyordu; detaylar
 # analiz dosyalari + istemci tarafindaki /api/jokeyler ile tamamlanir.
-$shell = Build-Html $tarih $true
-[System.IO.File]::WriteAllText((Join-Path $OutDir 'index.html'), $shell, (New-Object System.Text.UTF8Encoding($false)))
+# index.html ASLA "veri alinamadi" stub'i ile degistirilmasin (19.12 stub felaketi:
+# TJK 429 run'i uygulamanin index'ini silip yerine hata sayfasi koymustu).
+# Payload yoksa depodan korunan son saglam gun verisi sablona gomulerek uretilir.
+$shell = $null
+if ($payload) { $shell = Build-Html $tarih $true }
+elseif ($script:YedekGun) {
+    try {
+        $yedP = [System.IO.File]::ReadAllText($script:YedekGun, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        $tplS = [System.IO.File]::ReadAllText($script:tplPath, [System.Text.Encoding]::UTF8)
+        $shell = $tplS.Replace('__DATA__', (To-JsonSafe $yedP))
+        Log 'index.html son saglam gun verisinden uretildi (payload yoktu)'
+    } catch { Log ('index yedek uretimi basarisiz: ' + $_.Exception.Message) }
+}
+if ($shell) {
+    [System.IO.File]::WriteAllText((Join-Path $OutDir 'index.html'), $shell, (New-Object System.Text.UTF8Encoding($false)))
+    Add-Shim (Join-Path $OutDir 'index.html')
+} else { Log 'UYARI: index.html icin veri yok - stub YAZILMADI; workflow gh-pages koruma adimi devreye girecek' }
 [System.IO.File]::WriteAllText((Join-Path $OutDir '.nojekyll'), '', (New-Object System.Text.UTF8Encoding($false)))
-Add-Shim (Join-Path $OutDir 'index.html')
 
 # istatistik sayfalari (tur listesi icin HTML kabuk)
 if ($script:queryOptions) {

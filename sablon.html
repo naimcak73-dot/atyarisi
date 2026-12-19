@@ -10,6 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Naim Baba Yarış Analizi — TJK</title>
+<script src="soy-kanun.js"></script>
 <style>
   :root{
     --bg:#0f1115; --card:#171a21; --card2:#1d222b; --ink:#e8ecf1; --muted:#98a2b3;
@@ -1220,7 +1221,7 @@ function horseTable(race){
       : '';
     rows += `<tr${jokeySecili(h)?' class="jokey-row"':''}>
       <td class="num">${esc(h.Sira)}</td>
-      <td class="name"><span class="at-ad">${esc(h.At)}</span>${zeminBadge(race,h.AtId)}${hhTxt}<div class="at-mini" onclick="this.classList.toggle('acik')" title="Dokun: mesafe ve orijin">M: ${mesafeBadge(race,h.AtId)} · ${esc(orijin)||'—'}</div></td>
+      <td class="name"><span class="at-ad">${esc(h.At)}</span>${zeminBadge(race,h.AtId)}${(typeof soyRozet==='function')?soyRozet(h,race):''}${hhTxt}<div class="at-mini" onclick="this.classList.toggle('acik')" title="Dokun: mesafe ve orijin">M: ${mesafeBadge(race,h.AtId)} · ${esc(orijin)||'—'}</div></td>
       <td>${jtxt}</td>
       <td class="num hide-s">${esc(h.Yas)}</td>
       <td class="num">${esc(h.KiloText)}</td>
@@ -1363,7 +1364,7 @@ function panelOrigin(race){
       if(bk.BandPct!=null) par.push(bk.Band+': %'+bk.BandPct);
       if(par.length) baba=`<div class="small">Baba karnesi (${esc(bk.Baba)}): ${par.join(' · ')} <span class="mut">(${bk.Kosu} koşu, ${bk.At} at)</span></div>`;
     }
-    rows+=`<div class="rank"><span>${esc(h.At)}<div class="small">${esc(orijin)}${kb}</div><div class="small">${cnt}</div>${baba}</span><span class="badge ${VCLS[v]||'b-yok'}">${VLABEL[v]||'—'}</span></div>`;
+    rows+=`<div class="rank"><span>${esc(h.At)}${(typeof soyRozet==='function')?soyRozet(h,race):''}<div class="small">${esc(orijin)}${kb}</div><div class="small">${cnt}</div>${baba}</span><span class="badge ${VCLS[v]||'b-yok'}">${VLABEL[v]||'—'}</span></div>`;
   });
   if(!rows) return '';
   return `<div class="panel"><h4>Kum/Çim karnesi & orijin</h4>${rows}
