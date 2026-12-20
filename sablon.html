@@ -216,6 +216,9 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
   .citybar::-webkit-scrollbar-thumb:hover{background:#c3ccd6}
   .citybar .citybtn{white-space:nowrap;flex:0 0 auto}
   .racechips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  /* Telefon: yatay kaydiran kutular dikey parmagi calmasin (20.12 kullanici bildirimi) */
+  div[style*="overflow:auto"]{touch-action:pan-x pan-y pinch-zoom;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  @media (pointer:coarse){ .jk-sirala{padding:9px 16px !important} }
   .racechips .racechip{width:auto;flex:0 0 auto;margin:0;white-space:nowrap;padding:6px 10px}
   .racechips::-webkit-scrollbar{height:8px}
   .racechips::-webkit-scrollbar-track{background:#222a33;border-radius:5px}
