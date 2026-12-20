@@ -24,7 +24,7 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
   body{padding:10px;height:auto;min-height:100dvh;overflow:auto;display:block}
   .wrap{display:block;min-height:0}
   .card{display:block;flex:none;min-height:0}
-  .tblwrap{overflow-x:auto;overflow-y:visible;max-height:none;-webkit-overflow-scrolling:touch}
+  .tblwrap{overflow-x:auto;overflow-y:visible;max-height:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom;overscroll-behavior-x:contain}
   .tbl{font-size:12px}
   .tbl th,.tbl td{padding:6px 5px}
   .tbl th:nth-child(4),.tbl td:nth-child(4),
