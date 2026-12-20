@@ -525,6 +525,8 @@ function loadDate(iso, push, yabanciOverride, sessiz, force){
         bb.className='loadbanner';
         bb.innerHTML=esc(isoToTR(iso))+' yayında yok — '+(p.Tarih||'son veri')+' gösteriliyor.';
         setTimeout(function(){ if(seq === loadSeq) hideBanner(); }, 4500);
+        // Oklar bayat "istenen gün"de ısrar edip her basışta boş döngü üretmesin:
+        istenenIso = geldiIso; try { renderDateNav(); } catch(e){}
         return;
       }
       if (gelecek && iso && geldiIso && geldiIso !== iso) {
@@ -533,6 +535,7 @@ function loadDate(iso, push, yabanciOverride, sessiz, force){
         bb.className='loadbanner';
         bb.innerHTML='Yarının programı henüz yayında değil — '+(p.Tarih||'son veri')+' gösteriliyor.';
         setTimeout(function(){ if(seq === loadSeq) hideBanner(); }, 4500);
+        istenenIso = geldiIso; try { renderDateNav(); } catch(e){}
         return;
       }
       if (push !== false) { try { history.pushState({tarih:iso}, '', '?tarih='+encodeURIComponent(iso)+'&hizli='+(hizli?'1':'0')+(yabanci?'&yabanci=1':'')); } catch(e){} }
@@ -1504,7 +1507,7 @@ function turOzet(s, sehir, sadi, n){
   const giren={}; (s.HpBantlariGiren||[]).forEach(g=>giren[g.Bant]=g.Oran);
   const bands=(s.HpBantlari||[]).map(b=>`<span class="mchip">${esc(b.Bant)}: kazanan %${b.Oran} / giren ${giren[b.Bant]!=null?'%'+giren[b.Bant]:'—'}</span>`).join('');
   const pv=v=>(v==null?'—':'%'+v);
-  return `<div class="small mut">${esc(s.Tip||'')} · ${esc(yer)} · son ${s.KosuSayisi} koşu · tam kadro %${s.KadroOran||0}</div>
+  return `<div class="small mut">${esc(s.Tip||'')} · ${esc(yer)} · son ${s.KosuSayisi||0} koşu · tam kadro %${s.KadroOran||0}</div>
   <div class="kpi" style="margin:8px 0">
     <div>Favori <b>${pv(s.FavoriKazanma)}</b></div>
     <div>Sürpriz <b>${pv(s.SurprizOran)}</b></div>
@@ -1905,7 +1908,7 @@ function raceCard(race, idx){
   }).join(' ');
   return `<section class="${raceCls}" data-jk="${esc(jkAra)}" data-sehirid="${esc(race.SehirId||'')}" data-kosu="${esc(race.KosuKodu||'')}" id="${id}">
     <div class="race-h" onclick="toggleRace('${id}')">
-      <span class="race-no">${esc(race.KosuNo)}. Koşu ${esc(race.Saat)}</span>
+      <span class="race-no">${esc(race.KosuNo)}. Koşu ${esc(race.Saat||'')}</span>
       <span class="chip">${esc(kisaYer(race.Sehir||''))}</span>
       <a class="chip link" href="turler.html" data-turac="1" data-id="${id}" data-tip="${esc(race.Tip||'')}" data-sehir="${esc(race.SehirId||'')}" data-sadi="${esc(race.Sehir||'')}" data-grup="${esc(race.Grup||'')}" title="Tıklayınca bu koşu türünün son 50 koşusu burada açılır">${esc(race.Tip)||'—'} ▾</a>
       <span class="chip">${esc(race.Grup)||''}</span>
@@ -1992,6 +1995,7 @@ async function istatistikOto(k){
 }
 function toggleRace(id){
   const e=document.getElementById(id+'b');
+  if(!e) return;   // eşzamanlı yeniden çizimle yarışan dokunuş: sessizce geç
   const acik = e.style.display!=='none';
   e.style.display = acik ? 'none' : 'block';
   OPEN_BODIES[id] = !acik;              // seçim yeniden çizimde kaybolmasın
@@ -2117,7 +2121,15 @@ document.addEventListener('visibilitychange', function(){
   if (Date.now() - SON_NAV < 30*60*1000) return;
   const goster = DATA.TarihISO || isoFromTR(DATA.Tarih || '');
   const bugun = isoOf(new Date());
-  if (goster && goster !== bugun) loadDate(bugun, false, undefined, true);
+  if (goster && goster !== bugun) {
+    // Bugünün verisi yoksa her sekme dönüşünde tam sayfa tazeleme döngüsü oluşmasın:
+    // aynı güne sessiz deneme en sık 45 dakikada bir (veri gelince 45 dk içinde yakalanır).
+    try {
+      if (window.__SESSIZ_ISO === bugun && Date.now() - (window.__SESSIZ_T || 0) < 45*60*1000) return;
+      window.__SESSIZ_ISO = bugun; window.__SESSIZ_T = Date.now();
+    } catch(e){}
+    loadDate(bugun, false, undefined, true);
+  }
 });
 /* Telefonu çevirince (portrait↔landscape) kart açma/kapama öntanımlısı yeniden değerlendirilsin. */
 try {
