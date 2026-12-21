@@ -519,6 +519,19 @@ function loadDate(iso, push, yabanciOverride, sessiz, force){
       try { window.scrollTo(0,0); } catch(e){}
       lastGoodIso = p.TarihISO || iso;
       const geldiIso = p.TarihISO || isoFromTR(p.Tarih || '');
+      // Sessiz bayatlık koruması: istenen günü gösteriyoruz ama veri üretimden 18 saattir
+      // tazelemediyse kullanıcı bunu GÖRSÜN (17.12 "sessiz yeşil" dersi).
+      try {
+        const um = String(p.Uretim||'').match(/(\d{2})\.(\d{2})\.(\d{4})[ T](\d{2}):(\d{2})/);
+        if (um && geldiIso === iso) {
+          const ut = new Date(+um[3], +um[2]-1, +um[1], +um[4], +um[5]);
+          if ((Date.now() - ut.getTime()) > 18*3600*1000) {
+            const bv = ensureBanner();
+            bv.className = 'loadbanner';
+            bv.innerHTML = '<span style="color:#ff8a8a"><b>⚠ VERİ BAYAT</b></span> — en son üretim: '+esc(p.Uretim)+'. TJK yoğun olabilir; saat/AGF eksik görünebilir. Robot her saat yeniden deniyor.';
+          }
+        }
+      } catch(e){}
       if (!gelecek && iso && geldiIso && geldiIso !== iso) {
         // İstenen gün yayında/önbellekte yok: kırmızı hata yerine bilgi ver.
         const bb = ensureBanner();
@@ -1383,12 +1396,14 @@ function panelForm(race){
   return `<div class="panel"><h4>Form (son 6 yarış)</h4>${rows}</div>`;
 }
 function panelConsensus(race){
-  const arr=(race.Konsensus||[]).slice(0,5); if(!arr.length) return '';
+  const arr=(race.Konsensus||[]).slice(0,5);
+  if(!arr.length) return '<div class="panel"><h4>Öne çıkanlar (konsensüs)</h4><div class="small">Veri henüz yok — TJK yoğun olabilir; gelince kendiliğinden görünür.</div></div>';
   let rows=''; arr.forEach((x,i)=>{ const comp=Object.entries(x.Bilesenler||{}).map(([k,v])=>`${k}:${Math.round(v)}`).join(' · '); rows+=`<div class="rank"><span><b>${i+1}.</b> ${esc(x.At)}</span><span><b>${x.Puan}</b> <span class="small">${esc(comp)}</span></span></div>`; });
   return `<div class="panel"><h4>Öne çıkanlar (konsensüs)</h4>${rows}<div class="note">HP + Form + Pist + Jokey + İkili geçme. Yatırım tavsiyesi değildir.</div></div>`;
 }
 function panelCombo(race){
-  const arr=(race.JokeyAt||[]).filter(x=>x.Biliniyor!==false); if(!arr.length) return '';
+  const arr=(race.JokeyAt||[]).filter(x=>x.Biliniyor!==false);
+  if(!arr.length) return '<div class="panel"><h4>Jokey–at geçmişi</h4><div class="small">Veri henüz yok — TJK yoğun olabilir; gelince kendiliğinden görünür.</div></div>';
   let rows=''; arr.forEach(x=>{
     const sag = (x.Kosu>0)
       ? `${x.Kosu} biniş · <b>${x.Birinci}</b> birinci${x.IlkUc!=null?` · ${x.IlkUc} ilk-3`:''}${x.SonTarih?`<div class="small">son: ${esc(x.SonTarih)}</div>`:''}`
@@ -1404,7 +1419,8 @@ function idmanSn(t){
   return (+m[1])*60 + (+m[2]) + (+m[3])/100;
 }
 function panelWorkouts(race){
-  const W=race.Idman||{}; const keys=Object.keys(W); if(!keys.length) return '';
+  const W=race.Idman||{}; const keys=Object.keys(W);
+  if(!keys.length) return '<div class="panel"><h4>Son idmanlar (antrenman)</h4><div class="small">Veri henüz yok — TJK yoğun olabilir; gelince kendiliğinden görünür.</div></div>';
   const dist=parseInt(race.Mesafe,10)||null;
   const ev=s=>kisaYer(s).toLocaleLowerCase('tr');
   const evSehir=ev(race.Sehir||'');
@@ -1549,7 +1565,14 @@ async function turIstatistik(id, tip, sehirId, sadi, opt, grup){
     if(!r.ok) throw new Error('HTTP '+r.status);
     const s=await r.json();
     if(turSeq!==TUR_SEQ) return;
-    if(s.Hazirlaniyor){ body.innerHTML='<div class="hazirbox"><b>İstatistik hazırlanıyor…</b> TJK geçmişi taranıyor; birkaç dakika içinde kendiliğinden dolacak.</div>'; setTimeout(function(){ turIstatistik(id,tip,sehirId,sadi,{sehir:st.sehir,n:st.n},grup); }, 8000); return; }
+    if(s.Hazirlaniyor){
+      window.__TUR_T=window.__TUR_T||{};
+      const tk=id+'|'+key, simdi=Date.now(), rec=window.__TUR_T[tk]||(window.__TUR_T[tk]={n:0,t:simdi});
+      if(simdi-rec.t>5*60*1000){ rec.n=0; rec.t=simdi; }
+      if(rec.n>=6){ body.innerHTML='<div class="hazirbox"><b>Bu istatistik şimdilik hazırlanmadı.</b> TJK yoğun olabilir — sayfayı sonra açtığında kendiliğinden yeniden denenecek.</div>'; return; }
+      rec.n++;
+      body.innerHTML='<div class="hazirbox"><b>İstatistik hazırlanıyor…</b> TJK geçmişi taranıyor; birkaç dakika içinde kendiliğinden dolacak.</div>'; setTimeout(function(){ turIstatistik(id,tip,sehirId,sadi,{sehir:st.sehir,n:st.n},grup); }, 8000); return;
+    }
     if(s.Hata) throw new Error(s.Hata);
     TUR_CACHE[key]=turOzet(s, st.sehir, sadi, st.n); body.innerHTML=TUR_CACHE[key];
   }catch(e){
@@ -1949,10 +1972,18 @@ function raceCard(race, idx){
     </div>
   </section>`;
 }
+let RK_T=null, RK_AGAN=false;
 function renderKeep(){
-  const y=window.scrollY||window.pageYOffset||0;
-  render();
-  try{ window.scrollTo(0,y); }catch(e){}
+  // Ark arka gelen küçük tazelemeleri tek çizimde birleştir (telefonda kilitlenme önlemi).
+  if(RK_T){ RK_AGAN=true; return; }
+  RK_T=setTimeout(function(){
+    RK_T=null;
+    const y=window.scrollY||window.pageYOffset||0;
+    const again=RK_AGAN; RK_AGAN=false;
+    render();
+    try{ window.scrollTo(0,y); }catch(e){}
+    if(again) renderKeep();
+  }, 250);
 }
 // Acilan kosunun ayrintisini/istatistigini kendiliginden getir (tek tek tiklamayi azaltir).
 let OTO_KUYRUK=[], OTO_CAL=false, OTO_BASLADI=false;
