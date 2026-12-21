@@ -394,7 +394,7 @@ try {
 if ($SadeceVeri) { Log "sadece veri istendi, HTML atlandi"; return }
 
 # --- statik sayfalar ---
-foreach ($f in @('turler.html', 'jokeyler.html', 'jokey-matris.html', 'performans.html', 'soy-kanun.js', 'sw.js', 'manifest.webmanifest', 'logo-kucuk.webp', 'logo.webp', 'logo.png')) {
+foreach ($f in @('turler.html', 'jokeyler.html', 'jokey-matris.html', 'performans.html', 'soy-kanun.js', 'sw.js', 'manifest.webmanifest', 'logo-kucuk.webp', 'logo.webp', 'logo.png', 'favicon.ico')) {
     $kaynak = Join-Path $root $f
     if (Test-Path $kaynak) { Copy-Item $kaynak (Join-Path $OutDir $f) -Force }
     else { Log ("uyari: $f bulunamadi, atlandi") }
