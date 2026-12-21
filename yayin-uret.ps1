@@ -229,7 +229,15 @@ Get-ChildItem $yerelVeri -Filter 'istatistik-*.json' -ErrorAction SilentlyContin
 }
 # Onceki calismalardan kalan gun/analiz dosyalarini yayina tasi (gh-pages her
 # sefer sifirdan kuruluyor; bu kopya olmazsa gecmis gunler siteden silinir).
+# DOSYA SISMESI KORUMASI (21.12 denetimi): adindaki tarihten 60 gunden eski gun
+# dosyalari yayina tasinmaz. Bulutta LastWriteTime checkout ani oldugundan TARIH
+# DOSYA ADINDAN okunur. Analiz dosyalari da yalnizca tasinan gunlerin kosu
+# kodlariyla sinirli kopyalanir - erisilemez gecmis dosyalari yayini sismez.
+$gunSinir = (Get-Date).AddDays(-60)
 Get-ChildItem $yerelVeri -Filter 'gun-*.json' -ErrorAction SilentlyContinue | ForEach-Object {
+    if ($_.Name -match '^gun-(\d{8})') {
+        try { if ([DateTime]::ParseExact($Matches[1],'yyyyMMdd',$null) -lt $gunSinir) { return } } catch {}
+    }
     # Bu calismada taze uretilen dosyayi depodaki eski kopyayla EZME.
     # Boyut eleği: TJK 429 iskeletleri (~300 B) yayına/depoya geri bulaşmasın;
     # gercek gun dosyalari yuzlerce KB'dir.
@@ -237,8 +245,20 @@ Get-ChildItem $yerelVeri -Filter 'gun-*.json' -ErrorAction SilentlyContinue | Fo
         Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force
     }
 }
+# Tasinan gunlerdeki kosu kodlari kumesi (analiz dosyalari buna gore secilir)
+$analizSet = New-Object System.Collections.Generic.HashSet[string]
+foreach ($gf in (Get-ChildItem $veri -Filter 'gun-*.json' -ErrorAction SilentlyContinue)) {
+    try {
+        $gtxt = [System.IO.File]::ReadAllText($gf.FullName, [System.Text.Encoding]::UTF8)
+        foreach ($mm in [regex]::Matches($gtxt, '"KosuKodu":"([^"]+)"')) { [void]$analizSet.Add($mm.Groups[1].Value) }
+    } catch {}
+}
 Get-ChildItem $yerelVeri -Filter 'analiz-*.json' -ErrorAction SilentlyContinue | ForEach-Object {
-    if ($_.Length -gt 800) { Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force }
+    $kod = $_.BaseName -replace '^analiz-',''
+    # Sete girenler daima; sayisal olmayan (yabanci/ozel) adlar eskisi gibi serbest.
+    if ($_.Length -gt 800 -and ($analizSet.Contains($kod) -or $kod -notmatch '^\d+$')) {
+        Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force
+    }
 }
 Get-ChildItem $yerelVeri -Filter 'jokey-*.json' -ErrorAction SilentlyContinue | ForEach-Object {
     if ($_.Length -gt 500) { Copy-Item $_.FullName (Join-Path $veri $_.Name) -Force }
@@ -388,13 +408,31 @@ if(p==='/api/gun'){var tt=q.searchParams.get('tarih')||'',yd=q.searchParams.get(
  if(yd){if(is&&GYD.indexOf(is)>=0)u='veri/gun-'+is+'-yd.json?t='+Date.now();else if(!is)u='veri/gun-yabanci.json?t='+Date.now();else u='veri/gun-yd-yok.json';}
  else if(is){var d='veri/gun-'+is+'.json?t='+Date.now(),fb='veri/gun.json?t='+Date.now();if(GL.indexOf(is)>=0)u=d;else return of(d,o).then(function(r){return r.ok?r:of(fb,o);});}
  else u='veri/gun.json?t='+Date.now();}
-else if(p==='/api/turler')u='veri/turler.json';
-else if(p==='/api/sehirler')u='veri/sehirler.json';
-else if(p==='/api/jokeyler'){var s=q.searchParams.get('sehir')||'-1',y=q.searchParams.get('yil')||new Date().getFullYear();u='veri/jokey-'+s+'-'+y+'.json';}
-else if(p==='/api/jokey-tablo'){var s2=q.searchParams.get('sehir')||'-1',y2=q.searchParams.get('yil')||new Date().getFullYear();u='veri/jokey-tablo-'+y2+'-'+s2+'.json';}
-else if(p==='/api/istatistik'){var t=(q.searchParams.get('tip')||'').split('/')[0].trim(),g=q.searchParams.get('grup')||'',n=q.searchParams.get('n')||'50',se=q.searchParams.get('sehir')||'-1',me=q.searchParams.get('mesafe')||'',ci=q.searchParams.get('cins')||'';u='veri/istatistik-'+(t+'|'+g+'|'+n+'|'+se+'|'+me+'|'+ci).replace(/[^A-Za-z0-9]+/g,'_')+'.json';}
-else if(p==='/api/analiz'){var k=(q.searchParams.get('kosu')||'').replace(/[^A-Za-z0-9_-]/g,'_');u='veri/analiz-'+k+'.json';}
-else if(p==='/api/performans')u='veri/performans.json';
+else if(p==='/api/turler')u='veri/turler.json?t='+Date.now();
+else if(p==='/api/sehirler')u='veri/sehirler.json?t='+Date.now();
+else if(p==='/api/kategoriler')u='veri/kategoriler.json?t='+Date.now();
+else if(p==='/api/jokeyler'){var s=q.searchParams.get('sehir')||'-1',y=q.searchParams.get('yil')||new Date().getFullYear();u='veri/jokey-'+s+'-'+y+'.json?t='+Date.now();}
+else if(p==='/api/jokey-tablo'){var s2=q.searchParams.get('sehir')||'-1',y2=q.searchParams.get('yil')||new Date().getFullYear();u='veri/jokey-tablo-'+y2+'-'+s2+'.json?t='+Date.now();}
+else if(p==='/api/istatistik'){var t=(q.searchParams.get('tip')||'').split('/')[0].trim(),g=q.searchParams.get('grup')||'',n=q.searchParams.get('n')||'50',se=q.searchParams.get('sehir')||'-1',me=q.searchParams.get('mesafe')||'',ci=q.searchParams.get('cins')||'';
+ // lib.ps1 Get-StatsKey ile AYNI sema (TrAscii+lc+_, sehir: tr/sN/smN) + eski duzen yedegi
+ var TR={'İ':'I','ı':'i','Ş':'S','ş':'s','Ğ':'G','ğ':'g','Ü':'U','ü':'u','Ö':'O','ö':'o','Ç':'C','ç':'c'};
+ var np=function(s){return String(s||'').replace(/[İşıŞĞğÜüÖöÇç]/g,function(c){return TR[c]||c;}).toLowerCase().replace(/[^a-z0-9]+/g,'_');};
+ var sk=(se==='-1')?'tr':(se.charAt(0)==='-'?('s'+se.replace('-','m')):('s'+se));
+ var keyN=(np(t)+'_'+np(g)+'_'+n+'_'+sk+'_'+np(me)+'_'+np(ci)).slice(0,120);
+ var raw=t+'|'+g+'|'+n+'|'+se+'|'+me+'|'+ci;
+ // Eski PS ureticisi kultur tuzağı: İ harfi [A-Z] sayilip KORUNUR, diğer Türkçe
+ // harfler gider, ardısık gidenler tek _ olur. Shim uc adi da dener (yeni->PSeski->duz).
+ var keyP=raw.replace(/[^A-Za-z0-9İ]+/g,'_').slice(0,120);
+ var keyE=raw.replace(/[^A-Za-z0-9]+/g,'_').slice(0,120);
+ var keyP4=(t+'|'+g+'|'+n+'|'+se).replace(/[^A-Za-z0-9İ]+/g,'_').slice(0,120);
+ var denemeler=['veri/istatistik-'+keyN+'.json','veri/istatistik-'+keyP+'.json','veri/istatistik-'+keyP4+'.json','veri/istatistik-'+keyE+'.json'];
+ var dene=function(i){ if(i>=denemeler.length) return Promise.resolve(new Response('{}',{status:404}));
+   return of(denemeler[i]+'?t='+Date.now(),o).then(function(r){ if(r.ok) return r;
+     if(i+1<denemeler.length) return of(denemeler[i+1]+'?t='+Date.now(),o).then(function(r2){ if(r2.ok) return r2; return dene(i+2); });
+     return r; }); };
+ return dene(0);}
+else if(p==='/api/analiz'){var k=(q.searchParams.get('kosu')||'').replace(/[^A-Za-z0-9_-]/g,'_');u='veri/analiz-'+k+'.json?t='+Date.now();}
+else if(p==='/api/performans')u='veri/performans.json?t='+Date.now();
 }}catch(e){}return of(u,o);};})();
 </script>
 '@
