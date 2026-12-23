@@ -1474,6 +1474,22 @@ function panelWorkouts(race){
   return `<div class="panel"><h4>Son idmanlar (antrenman)</h4>${rows}
     <div class="note">"Çalışarak" yazan idman elenir (yanında çalıştırılmış; rahat galopla kıyaslanmaz). En iyi idman yeşil çerçeveli ve ★; "başka şehir" ve "eski" (30+ gün) uyarıdır. Karşılaştırma bu koşunun mesafesine en yakın (±200 m) idman derecesiyle yapılır; derece küçükse daha hızlıdır.</div></div>`;
 }
+/* Bugünün favorisinin AGF payindan kosullu kazanma olasiligi.
+   Kaynak: 377 gun / 4.518 kosukluk yerel arsiv kalibrasyonu (23.12.2026):
+   AGF 10-20 -> %19 | 20-30 -> %26 | 30-40 -> %34 | 40-55 -> %42 | 55+ -> %58.
+   Son-50 kategori yuzdeleri ise tahmin guctur (sapma +-13p) — sadece karakter bilgisidir. */
+function favBand(race){
+  try{
+    const as=race.Atlar||[]; let p=null;
+    const f=as.find(h=>Number(h.AgfRank)===1);
+    if(f&&isFinite(Number(f.AgfPct))) p=Number(f.AgfPct);
+    if(p==null) as.forEach(h=>{ const v=Number(h.AgfPct); if(isFinite(v)&&(p==null||v>p)) p=v; });
+    if(p==null||p<=0) return null;
+    const pct=p>=55?58:p>=40?42:p>=30?34:p>=20?26:p>=10?19:8;
+    const etik=p>=40?'güçlü':p>=25?'denge':'zayıf';
+    return {agf:p,pct,etik};
+  }catch(e){ return null; }
+}
 function statsPanel(race){
   const s=race.Istatistik;
   if(!s) return `<div class="small mut" style="margin-top:10px">İstatistik henüz yüklenmedi. <button class="btn-stats" onclick="event.stopPropagation(); istatistikHesapla('${esc(race.KosuKodu)}')">İstatistiği hesapla (son 50 koşu)</button></div>`;
@@ -1485,12 +1501,14 @@ function statsPanel(race){
     bars+=`<div class="bar"><span>${esc(b.Bant)}</span><span class="track"><span class="fill" style="width:${w}%"></span></span><span class="num">%${b.Oran} <span class="mut">/ giren ${gv==null?'—':'%'+gv}</span></span></div>`; });
   const sk=s.Siklet, skg=s.SikletGiren;
   const hasF=(s.KadroSayisi||0)>0;
+  const fb=favBand(race);
   return `<div class="stats">
     ${statKontroller(race)}
     <div class="small" style="margin-bottom:8px">${esc(s.Tip)} · ${esc(s.Grup)} · ${s.MesafeBand?esc(s.MesafeBand)+' m · ':''}son ${s.Yil} yıl · ${s.KosuSayisi} koşu</div>
     <div class="kpi">
-      <div>Favori kazanma <b>${hasF&&s.FavoriKazanma!=null&&!(s.FavoriKazanma<=1&&(s.KosuSayisi||0)>=10)?'%'+s.FavoriKazanma:'—'}</b></div>
-      <div>Sürpriz <b>${hasF&&s.SurprizOran!=null?'%'+s.SurprizOran:'—'}</b></div>
+      <div>AGF favorisi <b>${fb?'%'+Math.round(fb.agf):'—'}</b> <span class="small">${fb?esc(fb.etik):''}</span></div>
+      <div>Favori kazanır <b>${fb?'~%'+fb.pct:'—'}</b> <span class="small">banttaki gercek</span></div>
+      <div>Kategori karakteri <b>${hasF&&s.FavoriKazanma!=null&&(s.FavoriBilinenKosu||0)>=30?'%'+s.FavoriKazanma:'—'}</b> <span class="small">son 50 ±13</span></div>
       <div>En yüksek HP kazandı <b>${hasF&&s.EnYuksekHpKazanma!=null?'%'+s.EnYuksekHpKazanma:'—'}</b></div>
       <div>Ort. sıklet <b>${sk?sk.Ortalama+' kg':'—'}</b> <span class="small">giren ${skg?skg.Ortalama+' kg':'—'}</span></div>
       <div>Giren at sayısı <b>${s.HpBantlariGiren?s.HpBantlariGiren.reduce((a,b)=>a+(b.Giren||0),0):'—'}</b></div>
@@ -1525,8 +1543,7 @@ function turOzet(s, sehir, sadi, n){
   const pv=v=>(v==null?'—':'%'+v);
   return `<div class="small mut">${esc(s.Tip||'')} · ${esc(yer)} · son ${s.KosuSayisi||0} koşu · tam kadro %${s.KadroOran||0}</div>
   <div class="kpi" style="margin:8px 0">
-    <div>Favori <b>${pv(s.FavoriKazanma)}</b></div>
-    <div>Sürpriz <b>${pv(s.SurprizOran)}</b></div>
+    <div>Kategori favorisi <b>${pv(s.FavoriKazanma)}</b> <span class="small">±13</span></div>
     <div>En yüksek HP <b>${pv(s.EnYuksekHpKazanma)}</b></div>
     <div>En düşük HP <b>${pv(s.EnDusukHpKazanma)}</b></div>
     <div>Ort. kilo <b>${s.Siklet?(s.Siklet.Ortalama+' kg'):'—'}</b> <span class="small">giren ${s.SikletGiren?s.SikletGiren.Ortalama+' kg':'—'}</span></div>
@@ -1884,22 +1901,29 @@ function gecmisBakis(race, rid){
   const favGuvenli = !(s.FavoriKazanma!=null && s.KosuSayisi>=10 && s.FavoriKazanma<=1);
   const hpGuvenli = !(s.EnYuksekHpKazanma!=null && s.KosuSayisi>=10 && s.EnYuksekHpKazanma===0 && (s.KadroSayisi||0)>0);
   const bits=[];
-  if(favGuvenli && s.FavoriKazanma!=null) bits.push(`favori %${trn(s.FavoriKazanma)}`);
-  if(favGuvenli && s.SurprizOran!=null) bits.push(`sürpriz %${trn(s.SurprizOran)}`);
+  if(favGuvenli && s.FavoriKazanma!=null) bits.push(`kategori favorisi %${trn(s.FavoriKazanma)} ±13`);
   if(hpGuvenli && s.EnYuksekHpKazanma!=null) bits.push(`en yüksek HP %${trn(s.EnYuksekHpKazanma)}`);
   if(s.HafifKazanmaOran!=null) bits.push(`hafif at %${trn(s.HafifKazanmaOran)}`);
   if(s.AgirKazanmaOran!=null) bits.push(`ağır at %${trn(s.AgirKazanmaOran)}`);
   if(s.KazananGanyanOrt!=null) bits.push(`ort. ganyan ${trn(s.KazananGanyanOrt)}`);
   if(s.BuyukGanyanOran!=null) bits.push(`10+ ganyan %${trn(s.BuyukGanyanOran)}`);
   let okuma='';
-  const f=s.FavoriKazanma;
-  if(f!=null){
-    if(f>=45) okuma='favoriye güvenilir';
-    else if(f>=30) okuma='karışık — favori + plase';
-    else okuma='sürpriz eğilimli — favori tek başına yetmez';
+  // Okuma bugünün favorisinin AGF bandindan (377 gun kalibrasyonu); kategori yuzdesi sadece karakterdir.
+  const fb2=favBand(race);
+  if(fb2){
+    if(fb2.pct>=42) okuma=`favoriye güvenilir (AGF %${Math.round(fb2.agf)} → ~%${fb2.pct})`;
+    else if(fb2.pct>=34) okuma=`favori + plase (AGF %${Math.round(fb2.agf)} → ~%${fb2.pct})`;
+    else if(fb2.pct>=26) okuma=`karma — geniş yaz (AGF %${Math.round(fb2.agf)} → ~%${fb2.pct})`;
+    else okuma=`favori zayıf — sürpriz açık (AGF %${Math.round(fb2.agf)} → ~%${fb2.pct})`;
+  } else {
+    const f=s.FavoriKazanma;
+    if(f!=null && (s.FavoriBilinenKosu||0)>=30){
+      if(f>=45) okuma='kategori favorisi yüksek — yine de bugünü AGF belirler';
+      else if(f<=20) okuma='kategori sürprize açık';
+    }
   }
   const kume=[race.Tip,race.Grup,(s.MesafeBand? s.MesafeBand+' m':''),race.Pist].filter(Boolean).join(' · ');
-  return `<div class="gecmisbadge" onclick="toggleRace('${rid}')" title="Aynı tip/mesafe/pist koşularda son ${s.KosuSayisi} koşunun sonucu. Favori = AGF 1. sıradaki at. Sürpriz = favori kazanamayan koşu payı. Hafif/ağır = kazananın alan ortalama kilosuna göre durumu. Ort. ganyan = kazananların ortalama ganyanı.">
+  return `<div class="gecmisbadge" onclick="toggleRace('${rid}')" title="Aynı tip/mesafe/pist koşularda son ${s.KosuSayisi} koşunun karakteri (±13 puan sapmalı — bugünün kararını AGF bandı verir). Favori = AGF 1. sıradaki at. Hafif/ağır = kazananın alan ortalama kilosuna göre durumu. Ort. ganyan = kazananların ortalama ganyanı.">
     <span class="mut" style="font-size:11px;font-weight:600">GEÇMİŞ BAKIŞ</span>
     <span class="mut">${s.KosuSayisi} koşu · ${esc(kume)}</span>
     ${bits.map(t=>`<span class="gb">${esc(t)}</span>`).join('')}
