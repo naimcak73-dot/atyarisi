@@ -41,10 +41,37 @@
     {ulke:'IRE', pist:'KUM', bant:null,  kar:0.72, not:'ORJIN- Irlandali kumda zayif'}
   ];
 
+  var CANUN_HUCRE=null;
+  try{ fetch('veri/soy-kanun.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null;})
+    .then(function(j){ if(j&&j.hucre&&j.hucre.length){CANUN_HUCRE=j.hucre;} }).catch(function(){}); }catch(e){}
+
   function bul(h,race){
     var bn=norm(h.Baba), pis=norm(race.Pist);
     var ms=Number(race.Mesafe)||0, yas=Number(h.YasRakam)||0;
     var ulke=(String(h.Baba).match(/\((USA|IRE|JPN|GB|FR|GER)\)/i)||[])[1];
+    // 1) guncel fabrika hafizasi (veri/soy-kanun.json — her sabah KOPRU ile tazelenir)
+    var HK=CANUN_HUCRE||[];
+    var best=null,bestSk=-1;
+    for(var j=0;j<HK.length;j++){
+      var c=HK[j];
+      if(norm(c.b)!==bn) continue;
+      if(c.z&&c.z.length===1&&c.z!==String(pis).charAt(0)) continue;
+      if(c.seh&&c.seh!==norm(race.Sehir||'')) continue;
+      if(c.mes){ if(Number(c.mes)!==ms) continue; }
+      else if(c.mb&&c.mb!=='SEH'){ var lo=c.mb==='KISA'?0:c.mb==='ORTA'?1400:1800, hi=c.mb==='KISA'?1300:c.mb==='ORTA'?1700:99999;
+        if(!(ms>=lo&&ms<=hi)) continue; }
+      if(c.yb){ var yb=String(c.yb);
+        if(yb==='UY') continue;
+        if(yb.indexOf('+')>=0){ if(yas<parseInt(yb,10)) continue; }
+        else if(yas!==parseInt(yb,10)) continue; }
+      if(c.yt&&String(c.yt)!==String(yas)) continue;
+      var sk=(c.mes?4:0)+(c.mb&&c.mb!=='SEH'?2:0)+(c.z&&c.z.length===1?1:0)+(c.seh?1:0);
+      var kar=Math.max(c.lift,0.01);
+      if(sk>bestSk||(sk===bestSk&&best&&kar<Math.max(best.lift,0.01))){best=c;bestSk=sk;}
+    }
+    if(best&&bestSk>=2) return {kar:Math.max(best.lift,0.01),
+      not:(best.t?'TERS · ':'')+(best.yb||best.yt||'')+' '+(best.mb||'')+(best.mes?' '+best.mes+'m':'')+' '+(best.z||'')+' '+(best.seh||'')+' · n='+best.n};
+    // 2) eski gomulu liste (ulke/orjin hucreleri + ag agina yedek)
     var sonuc=null;
     for(var i=0;i<K.length;i++){
       var k=K[i];
