@@ -93,7 +93,7 @@
       var ik=arti?'\u271A':'\u25BD';
       var kat=k.kar===0?'0\u00D7':(Math.round(k.kar*100)/100+'\u00D7');
       var mes=race.Mesafe?('/'+race.Mesafe+'m'):'', pist=(race.Pist||'');
-      return '<span class="soyRozet '+cls+'" title="Gunluk-Arastirma kanun hucresi: '+esc(k.not)+' ('+pist+mes+') — favori olma kat\u0131">'+ik+' '+kat+'</span>';
+      return '<span class="soyRozet '+cls+'" title="Gunluk-Arastirma kanun hucresi: '+esc(k.not)+' ('+pist+mes+') — kazanma katsayısı. 200 günlük test: etki NET koşullarda güçlü; favori payı %25 altındaysa nişan zayıftır — çıpa değil, ancak sürpriz adayı.">'+ik+' '+kat+'</span>';
     }catch(e){return '';}
   };
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
