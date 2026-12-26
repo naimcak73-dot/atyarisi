@@ -1,0 +1,2305 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Naim Baba Yarış Analizi">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Naim Baba Yarış Analizi — TJK</title>
+<script src="soy-kanun.js"></script>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --card2:#1d222b; --ink:#e8ecf1; --muted:#98a2b3;
+    --line:#2a3140; --accent:#e9edf2; --sel:#e9edf2; --good:#2fbf71; --warn:#f0a63c; --bad:#e0575b;
+    --kum:#8a5a2b; --cim:#2e7d32; --side:#12151b;
+  }
+  :root[data-theme="light"]{
+    --bg:#f5f7fb; --card:#ffffff; --card2:#f0f3f8; --ink:#1c2430; --muted:#5b6676;
+    --line:#dfe5ee; --accent:#1f2937; --sel:#1f2937; --good:#128a4b; --warn:#b9781d; --bad:#c23b3f; --side:#ffffff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:0 max(12px,env(safe-area-inset-left)) calc(env(safe-area-inset-bottom,0px) + 30px) max(12px,env(safe-area-inset-right));font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+  a{color:var(--accent);text-decoration:none}
+  .sizebtn{display:inline-block;padding:2px 7px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:var(--card);text-decoration:none;font-size:11.5px}
+  .sizebtn:hover{border-color:var(--muted)}
+  .sizebtn.sel{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+  .hlinks{display:flex;gap:8px;margin:2px 0 10px;flex-wrap:wrap;align-items:center}
+  .hlinks a,.hlinks button{padding:5px 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:inherit;text-decoration:none;background:none;cursor:pointer}
+  header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 16px}
+  /* Logo: sol tarafta dikey kutu; baslik + alt bilgi + Koşu türleri satiri saginda kalir */
+  [hidden]{display:none!important}
+  .ust{display:flex;gap:12px;align-items:flex-start}
+  .ustSag{flex:1 1 auto;min-width:0}
+  .logoKutu{flex:0 0 auto;width:118px;height:84px;display:flex;align-items:center;justify-content:center;
+    border:1.5px dashed var(--line);border-radius:10px;background:var(--card);color:var(--muted);
+    cursor:pointer;overflow:hidden;padding:3px;text-align:center;font-size:10px;line-height:1.2;letter-spacing:.04em;user-select:none}
+  .logoKutu:hover{border-color:var(--accent);color:var(--ink)}
+  .logoKutu img{width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block;border-radius:7px}
+  .logoKutu small{font-size:9px;opacity:.8}
+  .wrap{max-width:1400px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px}
+  .datenav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .datenav button,.datenav select{padding:7px 11px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;cursor:pointer;font-size:13.5px}
+  .datenav .today{color:var(--accent);font-weight:600}
+  .loadbanner{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:99;background:var(--accent);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:none;max-width:94vw}
+  .loadbanner button,.errorbar button{margin-left:8px;border:none;background:rgba(255,255,255,.22);color:#fff;border-radius:7px;padding:3px 9px;cursor:pointer;font-size:12.5px}
+  .errorbar{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:99;background:var(--bad);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:block;max-width:94vw}
+  .verdict{border-radius:12px;padding:11px 14px;margin:2px 0 12px;border:1px solid var(--line);background:var(--card2)}
+  .verdict b{font-size:14px}
+  .verdict.v-yuksek{border-color:var(--bad);background:rgba(224,87,91,.12)}
+  .verdict.v-dusuk{border-color:var(--good);background:rgba(47,191,113,.12)}
+  .verdict.v-orta{border-color:var(--warn);background:rgba(240,166,60,.12)}
+  .verdict.v-yok{opacity:.7}
+  .verdict.v-program{border-color:var(--accent);background:rgba(79,140,255,.10)}
+  .layout{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;padding:16px;align-items:start}
+  main{min-width:0}
+  aside{position:sticky;top:calc(var(--hdr, 150px) + 8px);background:var(--side);border:1px solid var(--line);border-radius:14px;padding:14px;max-height:calc(100dvh - var(--hdr, 150px) - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:#9aa7b4 #222a33}
+aside::-webkit-scrollbar{width:10px}
+aside::-webkit-scrollbar-track{background:#222a33;border-radius:5px}
+aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px solid #222a33}
+#jk-title{position:sticky;top:-14px;z-index:2;background:var(--side);padding:6px 0;margin:0}
+  .side-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .side-h h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .themetog{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 9px;cursor:pointer;font-size:12px}
+  #jkDetay summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+  #jkDetay summary::-webkit-details-marker{display:none}
+  #jkDetay summary::after{content:'▾';color:var(--muted);font-size:13px}
+  #jkDetay[open] summary::after{content:'▴'}
+  .section-label{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:14px 0 7px;font-weight:700}
+  .cityhead{font-size:16px;margin:18px 2px 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .cities{display:flex;flex-wrap:wrap;gap:7px}
+  .citybtn{padding:7px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;cursor:pointer;font-size:13px}
+  .citybtn.active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  .racechip{display:block;width:100%;text-align:left;padding:6px 10px;margin:4px 0;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:12.5px}
+  .racechip:hover{border-color:var(--accent)}
+  .side .rank{padding:4px 0}
+  .race{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:14px 0;overflow:hidden;scroll-margin-top:var(--smh,90px)}
+  .rak-mini{font-size:10.5px;color:var(--muted);margin-left:6px;white-space:nowrap}
+  .rak-mini .ok{color:var(--good);font-weight:600}
+  .at-mini{display:none}
+  @media (max-width:700px){
+    .at-mini{display:block;margin-top:2px;font-size:11px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+    .at-mini.acik{white-space:normal}
+  }
+  details.pmes summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}
+  details.pmes summary::-webkit-details-marker{display:none}
+  details.pmes summary::after{content:'▾';color:var(--muted);font-size:13px;padding-right:2px}
+  details.pmes[open] summary::after{content:'▴'}
+  details.pmes summary h4{margin:0}
+  .jokey-hit{color:#3ecf8e;font-weight:700}
+  .jokey-hit .small{color:#3ecf8e;font-weight:600}
+  .jokey-row td{background:rgba(62,207,142,.13)}
+  .jokey-row td:first-child{box-shadow:inset 3px 0 0 #3ecf8e}
+  .jokeybar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#12211a;border:1px solid #2f6d4f;color:#cdebd8;border-radius:10px;padding:8px 12px;margin:6px 0 12px;font-size:13px}
+  .jokeybar a{color:#8fd6b0}
+  .jokeyfilter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+  .jokeyfilter input{flex:1;min-width:200px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:13.5px}
+  .jokeyfilter input:focus{outline:none;border-color:#3ecf8e}
+  .chip.top4{background:#12211a;border-color:#2f6d4f;color:#cdebd8}
+  .sonucbar{display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;padding:7px 12px;
+    border-top:1px solid var(--line);background:rgba(47,191,113,.08);font-size:12.5px;cursor:pointer}
+  .sonucbar .sb-ad{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--good)}
+  .sonucbar .sb-at{white-space:nowrap}
+  .sonucbar .sb-at>b{color:var(--good)}
+  .secimbadge{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:7px 12px;border-top:1px solid var(--line);background:rgba(79,140,255,.06);font-size:12.5px;cursor:pointer}
+  .secimbadge .sb2{display:inline-flex;align-items:baseline;gap:5px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+  .secimbadge .sb2.fav{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+  .secimbadge .sb2.fav b{color:var(--good)}
+  .secimbadge .sb-why{font-size:11px;color:var(--muted)}
+  .gecmisbadge{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;padding:6px 12px;border-top:1px solid var(--line);background:var(--card2);font-size:12px;cursor:pointer}
+  .gecmisbadge .gb{padding:1px 7px;border:1px solid var(--line);border-radius:7px;background:var(--card);white-space:nowrap}
+  .gecmisbadge .gb-ok{color:var(--warn);font-size:11.5px}
+  #gunSonucPanel{max-width:1400px;margin:12px auto 0;padding:12px 16px;border:1px solid var(--line);
+    border-radius:12px;background:var(--card,#171b22)}
+  #gunSonucPanel h3{font-size:12px;letter-spacing:.4px;text-transform:uppercase;color:var(--accent);margin:12px 0 6px}
+  #gunSonucPanel h3:first-of-type{margin-top:2px}
+  .ghdr{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600}
+  .grow{padding:6px 0;border-bottom:1px dashed var(--line);font-size:12.5px;line-height:1.6}
+  .gat{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:3px}
+  .gat>span{white-space:nowrap}
+  .gres{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}
+  .gres .gad{font-weight:600}
+  .gres .gjk{font-size:11px;color:var(--muted)}
+  .gres.win .gad{font-size:15px;font-weight:800;color:var(--ink)}
+  .gres.win .gjk{font-size:12px;color:var(--ink);font-weight:600}
+  .galt{margin:8px 0 2px;padding:7px 10px;border-radius:8px;background:rgba(47,191,113,.12);font-size:13px}
+  .rank[data-j]{cursor:pointer;border-radius:6px;padding-left:4px}
+  .rank[data-j]:hover{background:rgba(79,140,255,.10)}
+  .rank.selj{background:rgba(62,207,142,.14);border-left:2px solid #3ecf8e}
+  .race-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 15px;cursor:pointer;user-select:none}
+  .race-h:hover{background:var(--card2)}
+  .race-no{font-weight:700;font-size:16px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted)}
+  .chip.pist{color:#fff;border:none}
+  .chip.pist.kum{background:var(--kum)} .chip.pist.cim{background:var(--cim)}
+  .chip.done{background:rgba(47,191,113,.16);color:var(--good);border-color:transparent}
+  .chip.link{text-decoration:none;color:var(--accent);border-color:var(--accent)}
+  .chip.link:hover{background:var(--accent);color:var(--bg)}
+  .spacer{flex:1}
+  .toggle{color:var(--muted);font-size:13px}
+  .race-b{padding:0 15px 15px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:8px 7px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
+  td.num,th.num{text-align:right}
+  tr:last-child td{border-bottom:none}
+  .name{font-weight:600;white-space:normal}
+  .small{color:var(--muted);font-size:12px}
+  .mtime{font-family:var(--mono);font-size:11.5px;color:var(--ink);white-space:nowrap}
+  .mdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);vertical-align:1px;margin:0 1px}
+  .mdot.bad{background:var(--warn)}
+  .mcity{font-size:10px;font-weight:700;letter-spacing:.4px;vertical-align:1px}
+  .mcity.ok{color:var(--good)}
+  .mcity.bad{color:var(--warn)}
+  .mtrk{font-size:10px;color:var(--muted);white-space:nowrap}
+  .zkarne{display:inline-block;font-size:10.5px;font-weight:600;padding:1px 5px;border-radius:6px;margin-left:4px;vertical-align:1px;background:rgba(125,125,125,.14);color:var(--muted);white-space:nowrap}
+  .zkarne.ok{background:rgba(46,160,67,.18);color:var(--good)}
+  .zkarne.small{opacity:.7}
+  td.orj{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:7px;font-weight:600}
+  .b-kum{background:rgba(138,90,43,.18);color:#c98a4b}
+  .b-cim{background:rgba(46,125,50,.18);color:#4caf50}
+  .b-dengeli{background:rgba(240,166,60,.16);color:var(--warn)}
+  .b-yok{color:var(--muted)}
+  .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-top:14px}
+  .panel{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:12px}
+  .panel h4{margin:0 0 8px;font-size:13px;letter-spacing:.02em}
+  .rank{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .rank:last-child{border-bottom:none}
+  .rank b{color:var(--ink)}
+  .rank.best{border:1px solid var(--good);border-radius:9px;padding:6px 8px;background:rgba(47,191,113,.10)}
+  .idm-ok{color:var(--good);font-weight:700}
+  .idm-ele{color:var(--bad);font-weight:700}
+  .idm-uyar{color:var(--warn);font-weight:700}
+  .idm-en{color:var(--good);font-weight:800}
+  .idm-dist{color:var(--warn);font-weight:700}
+  .star{color:var(--warn)}
+  .btn-stats{margin-top:14px;padding:9px 16px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;font-weight:600}
+  .btn-stats:hover{background:var(--accent);color:var(--bg)}
+  .btn-stats.ikincil{border-color:var(--line);color:var(--muted)}
+  .btn-stats.ikincil:hover{background:var(--card2);color:var(--ink);border-color:var(--muted)}
+  .stats{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+  .bars{display:flex;flex-direction:column;gap:6px}
+  .bar{display:grid;grid-template-columns:56px minmax(90px,1fr) 170px;align-items:center;gap:10px;font-size:12.5px}
+  .bar .track{height:11px;background:var(--card2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .bar .fill{display:block;height:100%;background:var(--ink);border-radius:6px;min-width:2px}
+  .bar .num{white-space:nowrap;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
+  .kpi{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
+  .kpi div{font-size:13px}
+  .kpi b{font-size:17px;display:block}
+  .ok{color:var(--good)} .no{color:var(--bad)} .mut{color:var(--muted)}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:26px 16px}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .hrow .hbas{display:flex;align-items:center;gap:8px;min-width:0}
+  .horseFig{flex:0 0 auto;line-height:0;color:var(--accent)}
+  .horseFig svg{display:block;height:48px;width:auto}
+  .horseFig.arka{color:var(--muted);opacity:.85}
+  .horseFig.arka svg{height:34px;transform:scaleX(-1)}
+  .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+  .datenav{display:flex;align-items:center;gap:6px;position:relative}
+  .datenav button{padding:7px 11px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;cursor:pointer}
+  .datenav .dtlbl{font-weight:600;min-width:150px;text-align:center}
+  .datenav .mini{font-size:12px;padding:6px 9px;color:var(--accent)}
+  .dthide{position:absolute;left:0;bottom:0;opacity:0;width:0;height:0;border:0;padding:0}
+  .cityrow{display:flex;align-items:center;gap:4px;flex:1 1 320px;min-width:0;max-width:100%;overflow:hidden}
+  .cscroll{flex:0 0 auto;width:26px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;padding:0}
+  .citybar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;max-width:none;flex:1 1 auto;min-width:0;scrollbar-width:auto;scrollbar-color:#9aa7b4 #222a33;-webkit-overflow-scrolling:touch}
+  .citybar::-webkit-scrollbar{height:10px;display:block}
+  .citybar::-webkit-scrollbar-track{background:#222a33;border-radius:5px}
+  .citybar::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px solid #222a33}
+  .citybar::-webkit-scrollbar-thumb:hover{background:#c3ccd6}
+  .citybar .citybtn{white-space:nowrap;flex:0 0 auto}
+  .racechips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  /* Telefon: yatay kaydiran kutular dikey parmagi calmasin (20.12 kullanici bildirimi) */
+  div[style*="overflow:auto"]{touch-action:pan-x pan-y pinch-zoom;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  @media (pointer:coarse){ .jk-sirala{padding:9px 16px !important} }
+  .racechips .racechip{width:auto;flex:0 0 auto;margin:0;white-space:nowrap;padding:6px 10px}
+  .racechips::-webkit-scrollbar{height:8px}
+  .racechips::-webkit-scrollbar-track{background:#222a33;border-radius:5px}
+  .racechips::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px}
+  .citybtn.yd{color:var(--muted)}
+  .turstat{margin:10px 0 4px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card);color:var(--ink)}
+  .turstat .small,.turstat .mut{color:var(--muted)}
+  .hazirbox{background:rgba(240,166,60,.12);border:1px solid rgba(240,166,60,.45);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5}
+  .hazirbox b{color:var(--warn)}
+  .turstat table{width:100%;border-collapse:collapse;font-size:12px}
+  .turstat th,.turstat td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .turstat th{color:var(--muted);font-size:11px;text-transform:uppercase}
+  .mchip{display:inline-block;font-size:12px;color:var(--muted);margin-right:8px}
+  @media(max-width:980px){
+    .layout{grid-template-columns:1fr}
+    aside{position:static;max-height:none;order:-1;margin:2px 0 8px}
+    .hide-s{display:none}
+  }
+  @media(max-width:1100px){
+    .horseFig.arka{display:none}
+    .horseFig svg{height:40px}
+  }
+  @media(max-width:640px){
+    header{position:static}
+    .datenav button,.datenav .dtlbl,.themetog,.citybtn,.racechip{min-height:40px}
+    .cscroll{width:40px;height:40px}
+    th,td{padding:6px 5px}
+    .datenav .dtlbl{min-width:118px;font-size:12.5px}
+    .datenav button{padding:6px 9px}
+    .ust{gap:8px;align-items:flex-start}
+    .logoKutu{width:78px;height:54px;font-size:9px}
+    .hrow{flex-wrap:wrap;row-gap:6px}
+    .hrow .hbas{flex:1 1 100%;width:100%}
+    .hrow>div:last-child{margin-left:auto}
+    .ustSag h1{font-size:16.5px;line-height:1.2;white-space:normal}
+    .horseFig{display:none}
+    .ustSag .sub{font-size:11.5px;line-height:1.35;display:block;max-height:3.9em;overflow:hidden}
+    .ustSag .hrow{gap:6px}
+    .ustSag .themetog{font-size:11.5px;padding:5px 8px}
+    .loadbanner{top:auto;bottom:12px;font-size:12px;padding:7px 12px;max-width:92vw}
+    .kpi{gap:10px 16px}
+    .bars .bar{grid-template-columns:48px minmax(70px,1fr) 118px;gap:8px;font-size:12px}
+    .bar .num{font-size:11.5px}
+    .hlinks{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;margin:2px 0 6px;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+    .hlinks::-webkit-scrollbar{display:none}
+    .hlinks a,.hlinks button{flex:0 0 auto;font-size:11.5px;padding:5px 9px;min-height:32px;white-space:nowrap}
+  }
+  /* --- Altılı & tek önerisi --- */
+  .kuponWrap{border-bottom:1px solid var(--line);background:var(--card);scroll-margin-top:var(--smh,84px)}
+  .kuponWrap .wrap{padding:12px 16px}
+  .kuponBas{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .kuponBas b{font-size:14px}
+  .kuponAy{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;font-size:12.5px;color:var(--muted)}
+  .kuponAy input{width:84px;padding:5px 8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;font-size:12.5px}
+  .kb{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--card2)}
+  .kb-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .kb-h b{font-size:13.5px}
+  .kb-btns{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+  .kb-btns button{padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:11.5px;cursor:pointer}
+  .kb-btns button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .kb-btns button.sel{background:var(--warn);color:#141414;border-color:var(--warn);font-weight:700}
+  .tekKart{margin-top:8px;border:1px solid rgba(240,166,60,.45);background:rgba(240,166,60,.08);border-radius:10px;padding:8px 10px}
+  .tekKart h5{margin:0 0 4px;font-size:11.5px;letter-spacing:.04em;color:var(--warn)}
+  .tekRow{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:3px 0;font-size:12.5px}
+  .tekRow .tn{font-weight:800;color:var(--warn);min-width:52px}
+  .tekRow .tg{font-weight:800;color:var(--good)}
+  .tekRow .tz{color:var(--bad);font-weight:700}
+  .kb table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+  .kb th,.kb td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left}
+  .kb td.num,.kb th.num{text-align:right}
+  .kb td{white-space:normal;overflow-wrap:anywhere}
+  .kb .tek-ayak{box-shadow:inset 3px 0 0 var(--warn)}
+  .kb-f{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12.5px}
+  .kb-f b{font-size:14px}
+  .kb-f button{padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:11.5px;cursor:pointer}
+  .kb .uyari{color:var(--warn)}
+  @media(max-width:700px){
+    .kuponWrap .wrap{padding:10px}
+    .kb-btns{margin-left:0}
+    .kb .tabloSar{overflow:auto}
+    .kb table{min-width:0;table-layout:fixed}
+    .kb th:first-child,.kb td:first-child{display:none}
+    .kb th:nth-child(2),.kb td:nth-child(2){width:44px}
+    .kb th:nth-child(4),.kb td:nth-child(4){width:32px}
+    .kb th:nth-child(5),.kb td:nth-child(5){width:56px}
+    .kb td{word-break:break-word}
+  }
+</style>
+</head>
+<body><script>
+(function(){var GL=[""];var GYD=["20261116","20261117","20261121","20261124","20261125","20261126","20261127","20261128","20261129","20261130","20261201","20261202","20261203","20261204","20261205","20261206","20261207","20261208","20261209","20261210","20261211","20261212","20261213","20261214","20261215","20261216","20261217","20261219","20261220","20261223","20261225"];window.__GL__=GL;window.__GYD__=GYD;var of=window.fetch;window.fetch=function(u,o){try{if(typeof u==='string'&&u.indexOf('/api/')===0){var q=new URL(u,location.href),p=q.pathname;
+if(p==='/api/gun'){var tt=q.searchParams.get('tarih')||'',yd=q.searchParams.get('yabanci')==='1',is='';if(/^\d{4}-\d{2}-\d{2}$/.test(tt))is=tt.replace(/-/g,'');else if(/^\d{2}\/\d{2}\/\d{4}$/.test(tt)){var aa=tt.split('/');is=aa[2]+aa[1]+aa[0];}
+ if(yd){if(is&&GYD.indexOf(is)>=0)u='veri/gun-'+is+'-yd.json?t='+Date.now();else if(!is)u='veri/gun-yabanci.json?t='+Date.now();else u='veri/gun-yd-yok.json';}
+ else if(is){var d='veri/gun-'+is+'.json?t='+Date.now(),fb='veri/gun.json?t='+Date.now();if(GL.indexOf(is)>=0)u=d;else return of(d,o).then(function(r){return r.ok?r:of(fb,o);});}
+ else u='veri/gun.json?t='+Date.now();}
+else if(p==='/api/turler')u='veri/turler.json?t='+Date.now();
+else if(p==='/api/sehirler')u='veri/sehirler.json?t='+Date.now();
+else if(p==='/api/kategoriler')u='veri/kategoriler.json?t='+Date.now();
+else if(p==='/api/jokeyler'){var s=q.searchParams.get('sehir')||'-1',y=q.searchParams.get('yil')||new Date().getFullYear();u='veri/jokey-'+s+'-'+y+'.json?t='+Date.now();}
+else if(p==='/api/jokey-tablo'){var s2=q.searchParams.get('sehir')||'-1',y2=q.searchParams.get('yil')||new Date().getFullYear();u='veri/jokey-tablo-'+y2+'-'+s2+'.json?t='+Date.now();}
+else if(p==='/api/istatistik'){var t=(q.searchParams.get('tip')||'').split('/')[0].trim(),g=q.searchParams.get('grup')||'',n=q.searchParams.get('n')||'50',se=q.searchParams.get('sehir')||'-1',me=q.searchParams.get('mesafe')||'',ci=q.searchParams.get('cins')||'';
+ // lib.ps1 Get-StatsKey ile AYNI sema (TrAscii+lc+_, sehir: tr/sN/smN) + eski duzen yedegi
+ var TR={'İ':'I','ı':'i','Ş':'S','ş':'s','Ğ':'G','ğ':'g','Ü':'U','ü':'u','Ö':'O','ö':'o','Ç':'C','ç':'c'};
+ var np=function(s){return String(s||'').replace(/[İşıŞĞğÜüÖöÇç]/g,function(c){return TR[c]||c;}).toLowerCase().replace(/[^a-z0-9]+/g,'_');};
+ var sk=(se==='-1')?'tr':(se.charAt(0)==='-'?('s'+se.replace('-','m')):('s'+se));
+ var keyN=(np(t)+'_'+np(g)+'_'+n+'_'+sk+'_'+np(me)+'_'+np(ci)).slice(0,120);
+ var raw=t+'|'+g+'|'+n+'|'+se+'|'+me+'|'+ci;
+ // Eski PS ureticisi kultur tuzağı: İ harfi [A-Z] sayilip KORUNUR, diğer Türkçe
+ // harfler gider, ardısık gidenler tek _ olur. Shim uc adi da dener (yeni->PSeski->duz).
+ var keyP=raw.replace(/[^A-Za-z0-9İ]+/g,'_').slice(0,120);
+ var keyE=raw.replace(/[^A-Za-z0-9]+/g,'_').slice(0,120);
+ var keyP4=(t+'|'+g+'|'+n+'|'+se).replace(/[^A-Za-z0-9İ]+/g,'_').slice(0,120);
+ var denemeler=['veri/istatistik-'+keyN+'.json','veri/istatistik-'+keyP+'.json','veri/istatistik-'+keyP4+'.json','veri/istatistik-'+keyE+'.json'];
+ var dene=function(i){ if(i>=denemeler.length) return Promise.resolve(new Response('{}',{status:404}));
+   return of(denemeler[i]+'?t='+Date.now(),o).then(function(r){ if(r.ok) return r;
+     if(i+1<denemeler.length) return of(denemeler[i+1]+'?t='+Date.now(),o).then(function(r2){ if(r2.ok) return r2; return dene(i+2); });
+     return r; }); };
+ return dene(0);}
+else if(p==='/api/analiz'){var k=(q.searchParams.get('kosu')||'').replace(/[^A-Za-z0-9_-]/g,'_');u='veri/analiz-'+k+'.json?t='+Date.now();}
+else if(p==='/api/performans')u='veri/performans.json?t='+Date.now();
+}}catch(e){}return of(u,o);};})();
+</script>
+<header><div class="wrap">
+  <div class="ust">
+    <div class="logoKutu" id="logoKutu" title="Logo eklemek/değiştirmek için tıkla (sağ tık: kaldır)">
+      <img id="logoImg" src="logo-kucuk.webp" alt="Naim Baba">
+      <span id="logoYazi">LOGO<br><small>tıkla · ekle</small></span>
+      <input type="file" id="logoDosya" accept="image/*" hidden>
+    </div>
+    <div class="ustSag">
+      <div class="hrow">
+        <div class="hbas">
+          <span class="horseFig" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170" fill="none"><g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M58 84 C44 76 27 84 19 105 C29 96 40 93 50 95 C43 104 43 114 47 124 C51 110 57 98 66 94 Z"/><path d="M64 106 C54 120 50 134 54 148" stroke-width="8"/><path d="M80 112 C86 126 82 138 86 150" stroke-width="6"/><path d="M136 110 C144 122 140 134 132 144" stroke-width="6"/><path d="M146 106 C158 118 170 128 174 142" stroke-width="8"/><path fill="currentColor" stroke="none" d="M50 98 C50 83 68 75 94 74 C118 73 144 79 152 90 C158 100 150 109 132 112 C108 116 74 114 60 107 C53 103 50 101 50 98 Z"/><path fill="currentColor" stroke="none" d="M128 98 C138 78 152 62 170 50 L192 68 C176 78 162 92 152 110 Z"/><path fill="currentColor" stroke="none" d="M171 47 C179 38 198 42 208 50 C217 57 220 67 212 72 C205 77 194 74 186 68 C177 61 166 55 171 47 Z"/><path fill="currentColor" stroke="none" d="M175 45 L171 27 L183 39 Z"/><path fill="currentColor" stroke="none" d="M185 42 L191 26 L196 45 Z"/><path d="M170 54 C178 55 182 60 184 67" stroke-width="5"/></g></svg></span>
+          <h1>Naim Baba Yarış Analizi</h1>
+          <span class="horseFig arka" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170" fill="none"><g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M58 84 C44 76 27 84 19 105 C29 96 40 93 50 95 C43 104 43 114 47 124 C51 110 57 98 66 94 Z"/><path d="M64 106 C54 120 50 134 54 148" stroke-width="8"/><path d="M80 112 C86 126 82 138 86 150" stroke-width="6"/><path d="M136 110 C144 122 140 134 132 144" stroke-width="6"/><path d="M146 106 C158 118 170 128 174 142" stroke-width="8"/><path fill="currentColor" stroke="none" d="M50 98 C50 83 68 75 94 74 C118 73 144 79 152 90 C158 100 150 109 132 112 C108 116 74 114 60 107 C53 103 50 101 50 98 Z"/><path fill="currentColor" stroke="none" d="M128 98 C138 78 152 62 170 50 L192 68 C176 78 162 92 152 110 Z"/><path fill="currentColor" stroke="none" d="M171 47 C179 38 198 42 208 50 C217 57 220 67 212 72 C205 77 194 74 186 68 C177 61 166 55 171 47 Z"/><path fill="currentColor" stroke="none" d="M175 45 L171 27 L183 39 Z"/><path fill="currentColor" stroke="none" d="M185 42 L191 26 L196 45 Z"/><path d="M170 54 C178 55 182 60 184 67" stroke-width="5"/></g></svg></span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="themetog" id="yenile" onclick="guncelle()">⟳ Güncelle</button>
+          <button class="themetog" id="themetog" onclick="toggleTheme()">Tema</button>
+        </div>
+      </div>
+      <div class="sub" id="sub"></div>
+      <div class="hlinks">
+        <a href="turler.html">Koşu türleri</a>
+        <a href="jokeyler.html">Jokey başarısı</a>
+        <a href="jokey-matris.html">Jokey × Hipodrom</a>
+        <button id="kuponBtn" type="button" onclick="kuponAc()" title="Günün koşularından altılı kuponu ve en güvenilir 2 tek atağı hazırlar">Altılı &amp; tek</button>
+        <button id="gunSonucBtn" type="button" onclick="gunSonucCiz()">Günün sonuçları</button>
+        <a href="performans.html" title="Modelin geçmiş performansı: konsensüs vs piyasa isabeti, getiri ve kupon takibi">Performans &amp; takip</a>
+      </div>
+    </div>
+  </div>
+  <div class="topbar">
+    <div class="datenav" id="datenav"></div>
+    <div class="cityrow">
+      <button class="cscroll" type="button" onclick="cityKaydir(-1)" aria-label="önceki hipodrom">‹</button>
+      <div class="citybar" id="citybar"></div>
+      <button class="cscroll" type="button" onclick="cityKaydir(1)" aria-label="sonraki hipodrom">›</button>
+    </div>
+    <div class="racechips" id="racechips"></div>
+  </div>
+</div></header>
+
+<section id="gunSonucPanel" hidden></section>
+<section id="kuponPanel" class="kuponWrap" hidden><div class="wrap">
+  <div class="kuponBas">
+    <b>Altılı &amp; tek önerisi</b>
+    <span class="small mut" id="kuponAlt"></span>
+    <span style="margin-left:auto"><button class="themetog" type="button" onclick="kuponKapat()">Kapat ✕</button></span>
+  </div>
+  <div class="kuponAy">
+    <label>Birim fiyat <input id="kupUnit" type="number" min="0.1" step="0.5" value="1" oninput="kuponCiz()"> TL</label>
+    <label>Bütçe <input id="kupButce" type="number" min="1" step="50" value="300" oninput="kuponCiz()"> TL</label>
+    <span>Başlangıç her ayak 2 at. Zor ayakta 3-4'e çıkar; "Bütçeye göre" parayı en çok kapsam kazandıran ayaklara dağıtır. Kapsam = seçilen atların piyasa payı/model olasılığı toplamı; garanti değil.</span>
+  </div>
+  <div id="kuponIcerik"></div>
+</div></section>
+
+<div class="layout">
+  <main id="app"></main>
+  <aside id="side">
+    <details id="jkDetay" open>
+      <summary class="section-label" id="jk-title">Jokey sıralaması</summary>
+      <div id="sidejockey"></div>
+    </details>
+  </aside>
+</div>
+
+<footer>
+  <a href="turler.html">Koşu türleri istatistiği</a> · <a href="jokeyler.html">Jokey başarısı</a> · <a href="performans.html">Performans &amp; kupon takibi</a><br>
+  Veri kaynağı: Türkiye Jokey Kulübü (TJK). Bu rapor yalnızca bilgilendirme amaçlıdır; kazanç garantisi vermez. 18+
+</footer>
+
+<script id="data" type="application/json">{"Tarih":"26/12/2026","TarihISO":"2026-12-26","Donem":2026,"Uretim":"26.12.2026 22:17 - ebayi koprusu (TJK kapali)","Sehirler":[{"Ad":"İstanbul","SehirId":1,"Kosular":[{"KosuNo":"1","KosuKodu":"EBY20261226K01","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"SATIŞ 3","Grup":"","Cinsiyet":"","Mesafe":"1400","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"BAY CAVALLO","AtId":"110874","Jokey":"EFE AKPINAR","JokeyId":"","Yas":"3","KiloText":"58","HP":"59","St":"","AgfRank":null,"AgfPct":23.84,"Gny":3.9,"Sonuc":"1","Form":"","Derece":"1.25.14","Baba":"MALİ","Anne":""},{"Sira":"2","At":"HOLA Y CHAO","AtId":"109404","Jokey":"AYHAN KURŞUN","JokeyId":"","Yas":"3","KiloText":"57","HP":"74","St":"","AgfRank":null,"AgfPct":26.49,"Gny":2.95,"Sonuc":"2","Form":"","Derece":"1.25.16","Baba":"UTOPIA (JPN)","Anne":""},{"Sira":"3","At":"LADY BEGÜM","AtId":"108002","Jokey":"ALİ YILDIZ","JokeyId":"","Yas":"3","KiloText":"56","HP":"54","St":"","AgfRank":null,"AgfPct":7.96,"Gny":11.8,"Sonuc":"6","Form":"","Derece":"1.26.24","Baba":"LUXOR","Anne":""},{"Sira":"4","At":"SHINING LIFE","AtId":"110184","Jokey":"ALİ KAÇMAZ","JokeyId":"","Yas":"3","KiloText":"56","HP":"63","St":"","AgfRank":null,"AgfPct":27.02,"Gny":1.85,"Sonuc":"3","Form":"","Derece":"1.25.47","Baba":"LION HEART (USA)","Anne":""},{"Sira":"5","At":"AZEM BEY","AtId":"107943","Jokey":"UĞUR LEVENT","JokeyId":"","Yas":"3","KiloText":"54","HP":"","St":"","AgfRank":null,"AgfPct":1.15,"Gny":35.3,"Sonuc":"8","Form":"","Derece":"1.27.11","Baba":"DEHERE (USA)","Anne":""},{"Sira":"6","At":"BABA ZÜLKÜF","AtId":"110462","Jokey":"CEM ALTUN","JokeyId":"","Yas":"3","KiloText":"54","HP":"19","St":"","AgfRank":null,"AgfPct":1.53,"Gny":44.35,"Sonuc":"7","Form":"","Derece":"1.26.99","Baba":"MALİ","Anne":""},{"Sira":"7","At":"RUN LOLA RUN","AtId":"109588","Jokey":"GÖRKEM ÖZÇELİK","JokeyId":"","Yas":"3","KiloText":"54","HP":"37","St":"","AgfRank":null,"AgfPct":8.33,"Gny":9.8,"Sonuc":"5","Form":"","Derece":"1.25.88","Baba":"UNACCOUNTED FOR (USA)","Anne":""},{"Sira":"8","At":"NO MORE SORROW","AtId":"110860","Jokey":"BERKAY BÜLBÜL","JokeyId":"","Yas":"3","KiloText":"53","HP":"42","St":"","AgfRank":null,"AgfPct":3.69,"Gny":14.75,"Sonuc":"4","Form":"","Derece":"1.25.82","Baba":"ENGLISH CHANNEL (USA)","Anne":""}]},{"KosuNo":"2","KosuKodu":"EBY20261226K02","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"Maiden/Dişi","Grup":"","Cinsiyet":"Dişi","Mesafe":"1500","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"IMAGINE OF YAZ","AtId":"112750","Jokey":"ONUR YILDIZ","JokeyId":"","Yas":"2","KiloText":"59","HP":"","St":"","AgfRank":null,"AgfPct":34.54,"Gny":2.35,"Sonuc":"3","Form":"","Derece":"1.32.51","Baba":"OKAWANGO (USA)","Anne":""},{"Sira":"2","At":"ZEY ZEY","AtId":"112874","Jokey":"BERKAY BÜLBÜL","JokeyId":"","Yas":"2","KiloText":"57","HP":"33","St":"","AgfRank":null,"AgfPct":9.22,"Gny":6.05,"Sonuc":"5","Form":"","Derece":"1.33.15","Baba":"LION HEART (USA)","Anne":""},{"Sira":"3","At":"ALAMARE","AtId":"114776","Jokey":"GÖRKEM ÖZÇELİK","JokeyId":"","Yas":"2","KiloText":"57","HP":"10","St":"","AgfRank":null,"AgfPct":1.08,"Gny":24.3,"Sonuc":"8","Form":"","Derece":"1.34.65","Baba":"BOSPORUS (IRE)","Anne":""},{"Sira":"4","At":"BETA FORCE","AtId":"112970","Jokey":"BURAK AKÇAY","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":1.98,"Gny":26.3,"Sonuc":"12","Form":"","Derece":"1.37.28","Baba":"BUSHRANGER (IRE)","Anne":""},{"Sira":"5","At":"CRAFTY WARRIOR","AtId":"114969","Jokey":"ERHAN AKTUĞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"25","St":"","AgfRank":null,"AgfPct":4.5,"Gny":1.95,"Sonuc":"6","Form":"","Derece":"1.33.42","Baba":"CURLIN (USA)","Anne":""},{"Sira":"6","At":"DREAM WAVE","AtId":"116627","Jokey":"ENES BOZDAĞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":4.15,"Gny":14.35,"Sonuc":"9","Form":"","Derece":"1.35.07","Baba":"DREAM AHEAD (USA)","Anne":""},{"Sira":"7","At":"GRAVITAS","AtId":"114784","Jokey":"ALİ KAÇMAZ","JokeyId":"","Yas":"2","KiloText":"57","HP":"34","St":"","AgfRank":null,"AgfPct":10.34,"Gny":8,"Sonuc":"4","Form":"","Derece":"1.32.93","Baba":"EXCEED AND EXCEL (AUS)","Anne":""},{"Sira":"8","At":"MISS MELİZ","AtId":"114546","Jokey":"ZÜLFÜKAR KARABULUT","JokeyId":"","Yas":"2","KiloText":"57","HP":"11","St":"","AgfRank":null,"AgfPct":0.72,"Gny":56.3,"Sonuc":"10","Form":"","Derece":"1.35.62","Baba":"LUXOR","Anne":""},{"Sira":"9","At":"OHANA","AtId":"113115","Jokey":"CUMALİ AVLİ","JokeyId":"","Yas":"2","KiloText":"57","HP":"10","St":"","AgfRank":null,"AgfPct":0.79,"Gny":14.35,"Sonuc":"7","Form":"","Derece":"1.33.92","Baba":"MAKFI (GB)","Anne":""},{"Sira":"10","At":"PERSEVERANT WINNER","AtId":"113413","Jokey":"UMUT BARLIK","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":0.76,"Gny":83.45,"Sonuc":"11","Form":"","Derece":"1.36.40","Baba":"FLINTSHIRE (GB)","Anne":""},{"Sira":"11","At":"TONCHI","AtId":"115576","Jokey":"ADEM ASLAN","JokeyId":"","Yas":"2","KiloText":"57","HP":"18","St":"","AgfRank":null,"AgfPct":2.1,"Gny":30.8,"Sonuc":"1","Form":"","Derece":"1.32.43","Baba":"THREE VALLEYS (USA)","Anne":""},{"Sira":"12","At":"ZERYA","AtId":"113323","Jokey":"MEHMET KAYA","JokeyId":"","Yas":"2","KiloText":"57","HP":"31","St":"","AgfRank":null,"AgfPct":29.82,"Gny":1.95,"Sonuc":"2","Form":"","Derece":"1.32.44","Baba":"BLAME (USA)","Anne":""}]},{"KosuNo":"3","KosuKodu":"EBY20261226K03","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"ŞARTLI 4/Dişi","Grup":"","Cinsiyet":"Dişi","Mesafe":"2000","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"MARISCAL","AtId":"96134","Jokey":"BERKAY BÜLBÜL","JokeyId":"","Yas":"6","KiloText":"58","HP":"54","St":"","AgfRank":null,"AgfPct":18.54,"Gny":4.25,"Sonuc":"3","Form":"","Derece":"2.06.22","Baba":"RED BISHOP (USA)","Anne":""},{"Sira":"2","At":"CLARISSA","AtId":"109806","Jokey":"AYHAN KURŞUN","JokeyId":"","Yas":"3","KiloText":"60","HP":"53","St":"","AgfRank":null,"AgfPct":34.1,"Gny":1.7,"Sonuc":"1","Form":"","Derece":"2.05.28","Baba":"DR FONG (USA)","Anne":""},{"Sira":"3","At":"JIMDEMA","AtId":"104869","Jokey":"KAANCAN GÖKÇE","JokeyId":"","Yas":"4","KiloText":"57","HP":"77","St":"","AgfRank":null,"AgfPct":17.39,"Gny":5,"Sonuc":"4","Form":"","Derece":"2.06.62","Baba":"ROYAL ABJAR (USA)","Anne":""},{"Sira":"4","At":"ROZERYA","AtId":"95298","Jokey":"MEHMET KAYA","JokeyId":"","Yas":"6","KiloText":"60","HP":"56","St":"","AgfRank":null,"AgfPct":13.28,"Gny":5.2,"Sonuc":"2","Form":"","Derece":"2.05.94","Baba":"PARDON (FR)","Anne":""},{"Sira":"5","At":"STASERA","AtId":"100491","Jokey":"BURAK AKÇAY","JokeyId":"","Yas":"5","KiloText":"60","HP":"73","St":"","AgfRank":null,"AgfPct":14.77,"Gny":5.2,"Sonuc":"6","Form":"","Derece":"2.07.27","Baba":"HIGH CHAPARRAL (IRE)","Anne":""},{"Sira":"6","At":"SEMİNTOSH","AtId":"105505","Jokey":"GÖRKEM ÖZÇELİK","JokeyId":"","Yas":"4","KiloText":"56","HP":"46","St":"","AgfRank":null,"AgfPct":1.92,"Gny":38.25,"Sonuc":"5","Form":"","Derece":"2.07.26","Baba":"BOSPORUS (IRE)","Anne":""}]},{"KosuNo":"4","KosuKodu":"EBY20261226K04","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"Maiden/Dişi","Grup":"","Cinsiyet":"Dişi","Mesafe":"1500","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"KIMDRAKA","AtId":"114078","Jokey":"AYHAN KURŞUN","JokeyId":"","Yas":"2","KiloText":"60","HP":"29","St":"","AgfRank":null,"AgfPct":9.23,"Gny":11.9,"Sonuc":"2","Form":"","Derece":"1.32.45","Baba":"LION HEART (USA)","Anne":""},{"Sira":"2","At":"LITTLE FLORENTINA","AtId":"115148","Jokey":"ALİ YILDIZ","JokeyId":"","Yas":"2","KiloText":"60","HP":"39","St":"","AgfRank":null,"AgfPct":16.48,"Gny":5.3,"Sonuc":"4","Form":"","Derece":"1.32.72","Baba":"ALWAYS A CLASSIC (CAN)","Anne":""},{"Sira":"3","At":"ARABELLA","AtId":"114980","Jokey":"GÖRKEM ÖZÇELİK","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":11.49,"Gny":6.55,"Sonuc":"1","Form":"","Derece":"1.32.07","Baba":"ACCLAMATION (GB)","Anne":""},{"Sira":"4","At":"BONANOVA","AtId":"114767","Jokey":"ALİ KAÇMAZ","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":18.16,"Gny":5.85,"Sonuc":"6","Form":"","Derece":"1.32.89","Baba":"MANDURO (GER)","Anne":""},{"Sira":"5","At":"BRISE DOR","AtId":"114869","Jokey":"EFE AKPINAR","JokeyId":"","Yas":"2","KiloText":"54","HP":"","St":"","AgfRank":null,"AgfPct":3.82,"Gny":22.25,"Sonuc":"12","Form":"","Derece":"1.38.71","Baba":"KENDARGENT (FR)","Anne":""},{"Sira":"6","At":"CRESCENT RAIDERS","AtId":"114669","Jokey":"ERHAN AKTUĞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":1.5,"Gny":49.35,"Sonuc":"10","Form":"","Derece":"1.34.56","Baba":"LUXOR","Anne":""},{"Sira":"7","At":"MARINA","AtId":"112761","Jokey":"BURAK AKÇAY","JokeyId":"","Yas":"2","KiloText":"57","HP":"26","St":"","AgfRank":null,"AgfPct":1.22,"Gny":47.9,"Sonuc":"11","Form":"","Derece":"1.37.32","Baba":"KANEKO","Anne":""},{"Sira":"8","At":"MONTEVERA","AtId":"114311","Jokey":"HALİS KARATAŞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":17.27,"Gny":2.2,"Sonuc":"8","Form":"","Derece":"1.32.97","Baba":"ARTIE SCHILLER (USA)","Anne":""},{"Sira":"9","At":"QUEEN KANIKEY","AtId":"114333","Jokey":"MUHAMMED MİR BİLGİN","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":2.46,"Gny":14.8,"Sonuc":"7","Form":"","Derece":"1.32.90","Baba":"SALUTE THE SARGE (USA)","Anne":""},{"Sira":"10","At":"QUEEN RHAPSODY","AtId":"112942","Jokey":"BERKAY BÜLBÜL","JokeyId":"","Yas":"2","KiloText":"53","HP":"33","St":"","AgfRank":null,"AgfPct":11.58,"Gny":7,"Sonuc":"3","Form":"","Derece":"1.32.70","Baba":"BIN AJWAAD (IRE)","Anne":""},{"Sira":"11","At":"SECRET TIME","AtId":"115541","Jokey":"MEHMET KAYA","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":3.75,"Gny":18.6,"Sonuc":"5","Form":"","Derece":"1.32.85","Baba":"LION HEART (USA)","Anne":""},{"Sira":"12","At":"SUNDAY BREAKFAST","AtId":"114758","Jokey":"ONUR YILDIZ","JokeyId":"","Yas":"2","KiloText":"57","HP":"25","St":"","AgfRank":null,"AgfPct":3.03,"Gny":26.6,"Sonuc":"9","Form":"","Derece":"1.32.99","Baba":"KANEKO","Anne":""}]},{"KosuNo":"5","KosuKodu":"EBY20261226K05","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"KV-6/DHÖW","Grup":"","Cinsiyet":"","Mesafe":"2000","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"O BİR ÇELİK","AtId":"97174","Jokey":"MUHAMMED MİR BİLGİN","JokeyId":"","Yas":"6","KiloText":"61.5","HP":"107","St":"","AgfRank":null,"AgfPct":6.99,"Gny":7.1,"Sonuc":"7","Form":"","Derece":"2.18.51","Baba":"GÜNTAY","Anne":""},{"Sira":"2","At":"KONAKLI","AtId":"103779","Jokey":"ADEM ASLAN","JokeyId":"","Yas":"4","KiloText":"60.5","HP":"96","St":"","AgfRank":null,"AgfPct":26.85,"Gny":1.9,"Sonuc":"2","Form":"","Derece":"2.17.04","Baba":"BERKOŞ","Anne":""},{"Sira":"3","At":"BAKA BABA","AtId":"99036","Jokey":"AYHAN KURŞUN","JokeyId":"","Yas":"5","KiloText":"59.5","HP":"91","St":"","AgfRank":null,"AgfPct":5.31,"Gny":11.55,"Sonuc":"9","Form":"","Derece":"2.20.85","Baba":"RİKARDO","Anne":""},{"Sira":"4","At":"EFLAH","AtId":"106467","Jokey":"HALİS KARATAŞ","JokeyId":"","Yas":"5","KiloText":"59.5","HP":"97","St":"","AgfRank":null,"AgfPct":36.12,"Gny":2.65,"Sonuc":"1","Form":"","Derece":"2.17.00","Baba":"SEZGİNBEY","Anne":""},{"Sira":"5","At":"SANCAR","AtId":"92354","Jokey":"GÖRKEM ÖZÇELİK","JokeyId":"","Yas":"9","KiloText":"59.5","HP":"92","St":"","AgfRank":null,"AgfPct":2.2,"Gny":21.25,"Sonuc":"8","Form":"","Derece":"2.19.54","Baba":"HALİD","Anne":""},{"Sira":"6","At":"ALMUTANABİY","AtId":"104751","Jokey":"MEHMET KAYA","JokeyId":"","Yas":"4","KiloText":"57.5","HP":"76","St":"","AgfRank":null,"AgfPct":8.01,"Gny":12.85,"Sonuc":"6","Form":"","Derece":"2.18.49","Baba":"BERKSOY","Anne":""},{"Sira":"7","At":"CEVATHAN","AtId":"106567","Jokey":"MAHSUN TURAN","JokeyId":"","Yas":"4","KiloText":"57.5","HP":"76","St":"","AgfRank":null,"AgfPct":3.33,"Gny":23.75,"Sonuc":"4","Form":"","Derece":"2.18.05","Baba":"PALAZ","Anne":""},{"Sira":"9","At":"ORMANCIBEY","AtId":"103008","Jokey":"BURAK AKÇAY","JokeyId":"","Yas":"6","KiloText":"55.5","HP":"67","St":"","AgfRank":null,"AgfPct":8.17,"Gny":9.8,"Sonuc":"3","Form":"","Derece":"2.17.36","Baba":"ALBATUR","Anne":""},{"Sira":"10","At":"TORHAN TAY","AtId":"99150","Jokey":"ALİ YILDIZ","JokeyId":"","Yas":"7","KiloText":"55.5","HP":"90","St":"","AgfRank":null,"AgfPct":2.98,"Gny":23,"Sonuc":"5","Form":"","Derece":"2.18.34","Baba":"HİSARHAN","Anne":""}]},{"KosuNo":"6","KosuKodu":"EBY20261226K06","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"ŞARTLI 5","Grup":"","Cinsiyet":"","Mesafe":"1400","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"GIANT WAVE","AtId":"115881","Jokey":"HALİS KARATAŞ","JokeyId":"","Yas":"2","KiloText":"60","HP":"67","St":"","AgfRank":null,"AgfPct":62.47,"Gny":1.1,"Sonuc":"1","Form":"","Derece":"1.24.75","Baba":"OASIS DREAM (GB)","Anne":""},{"Sira":"2","At":"AYLİNPERİ","AtId":"112735","Jokey":"BERKAY BÜLBÜL","JokeyId":"","Yas":"2","KiloText":"53","HP":"55","St":"","AgfRank":null,"AgfPct":2.34,"Gny":18.4,"Sonuc":"3","Form":"","Derece":"1.25.47","Baba":"PARDON (FR)","Anne":""},{"Sira":"3","At":"KARTAL","AtId":"112620","Jokey":"ERHAN AKTUĞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"58","St":"","AgfRank":null,"AgfPct":5.38,"Gny":11.3,"Sonuc":"6","Form":"","Derece":"1.26.57","Baba":"ROCKMASTER (IRE)","Anne":""},{"Sira":"4","At":"MISTER EZEL","AtId":"113302","Jokey":"ZÜLFÜKAR KARABULUT","JokeyId":"","Yas":"2","KiloText":"57","HP":"52","St":"","AgfRank":null,"AgfPct":8.83,"Gny":8.15,"Sonuc":"2","Form":"","Derece":"1.25.13","Baba":"UNACCOUNTED FOR (USA)","Anne":""},{"Sira":"5","At":"THE AVENGER","AtId":"115030","Jokey":"ALİ YILDIZ","JokeyId":"","Yas":"2","KiloText":"57","HP":"46","St":"","AgfRank":null,"AgfPct":13.15,"Gny":4.1,"Sonuc":"4","Form":"","Derece":"1.25.59","Baba":"CAPTAIN RIO (GB)","Anne":""},{"Sira":"7","At":"GRAY CONQUEROR","AtId":"112875","Jokey":"MUHAMMED MİR BİLGİN","JokeyId":"","Yas":"2","KiloText":"55","HP":"38","St":"","AgfRank":null,"AgfPct":1.42,"Gny":20.65,"Sonuc":"5","Form":"","Derece":"1.26.44","Baba":"KANEKO","Anne":""}]},{"KosuNo":"7","KosuKodu":"EBY20261226K07","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"ŞARTLI 4","Grup":"","Cinsiyet":"","Mesafe":"1500","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"KING OF THE WIN","AtId":"94747","Jokey":"BERKAY BÜLBÜL","JokeyId":"","Yas":"6","KiloText":"56","HP":"68","St":"","AgfRank":null,"AgfPct":null,"Gny":8.55,"Sonuc":null,"Form":"","Derece":"Derecesiz","Baba":"AFTER MARKET (USA)","Anne":""},{"Sira":"2","At":"STRAKHOV","AtId":"104866","Jokey":"EFE AKPINAR","JokeyId":"","Yas":"4","KiloText":"56","HP":"78","St":"","AgfRank":null,"AgfPct":null,"Gny":5.8,"Sonuc":"6","Form":"","Derece":"1.32.25","Baba":"PERFECT STORM","Anne":""},{"Sira":"3","At":"CLEMENZA","AtId":"109194","Jokey":"ALİ YILDIZ","JokeyId":"","Yas":"3","KiloText":"59","HP":"67","St":"","AgfRank":null,"AgfPct":null,"Gny":1.7,"Sonuc":"1","Form":"","Derece":"1.31.24","Baba":"DUBAWI (IRE)","Anne":""},{"Sira":"4","At":"FIT AS A FIDDLE","AtId":"99085","Jokey":"KADİR TOKAÇOĞLU","JokeyId":"","Yas":"5","KiloText":"56","HP":"89","St":"","AgfRank":null,"AgfPct":null,"Gny":6.2,"Sonuc":"3","Form":"","Derece":"1.31.46","Baba":"SRI PEKAN (USA)","Anne":""},{"Sira":"5","At":"GRAY SKY","AtId":"96912","Jokey":"BURAK AKÇAY","JokeyId":"","Yas":"6","KiloText":"56","HP":"50","St":"","AgfRank":null,"AgfPct":null,"Gny":19.15,"Sonuc":"8","Form":"","Derece":"1.37.39","Baba":"MARLIN (USA)","Anne":""},{"Sira":"6","At":"KING DEVIL","AtId":"100590","Jokey":"GÖRKEM ÖZÇELİK","JokeyId":"","Yas":"5","KiloText":"56","HP":"83","St":"","AgfRank":null,"AgfPct":null,"Gny":27.85,"Sonuc":"4","Form":"","Derece":"1.31.86","Baba":"SRI PEKAN (USA)","Anne":""},{"Sira":"7","At":"KRİPTO","AtId":"104302","Jokey":"ALİ KAÇMAZ","JokeyId":"","Yas":"4","KiloText":"56","HP":"77","St":"","AgfRank":null,"AgfPct":null,"Gny":11,"Sonuc":"2","Form":"","Derece":"1.31.30","Baba":"UNACCOUNTED FOR (USA)","Anne":""},{"Sira":"8","At":"OPPENHEIMER","AtId":"99054","Jokey":"MUHAMMED MİR BİLGİN","JokeyId":"","Yas":"5","KiloText":"56","HP":"81","St":"","AgfRank":null,"AgfPct":null,"Gny":18.85,"Sonuc":"7","Form":"","Derece":"1.32.27","Baba":"AMBASSADOR* (GER)","Anne":""},{"Sira":"9","At":"POLPOO","AtId":"88321","Jokey":"ERHAN AKTUĞ","JokeyId":"","Yas":"7","KiloText":"56","HP":"73","St":"","AgfRank":null,"AgfPct":null,"Gny":5.95,"Sonuc":"5","Form":"","Derece":"1.32.09","Baba":"ROYAL ABJAR (USA)","Anne":""}]},{"KosuNo":"8","KosuKodu":"EBY20261226K08","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"Maiden/Dişi","Grup":"","Cinsiyet":"Dişi","Mesafe":"1500","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"NORTH BRIDE","AtId":"115521","Jokey":"MUHAMMED MİR BİLGİN","JokeyId":"","Yas":"2","KiloText":"60","HP":"35","St":"","AgfRank":null,"AgfPct":null,"Gny":6.9,"Sonuc":"7","Form":"","Derece":"1.33.51","Baba":"SRI PEKAN (USA)","Anne":""},{"Sira":"2","At":"MELLY YAHMAHN","AtId":"114517","Jokey":"ERHAN AKTUĞ","JokeyId":"","Yas":"2","KiloText":"59","HP":"36","St":"","AgfRank":null,"AgfPct":null,"Gny":2.6,"Sonuc":"5","Form":"","Derece":"1.32.86","Baba":"UNBRIDLED'S SONG (USA)","Anne":""},{"Sira":"3","At":"TİTANESS","AtId":"112928","Jokey":"AYHAN KURŞUN","JokeyId":"","Yas":"2","KiloText":"59","HP":"33","St":"","AgfRank":null,"AgfPct":null,"Gny":7.25,"Sonuc":"4","Form":"","Derece":"1.32.84","Baba":"GIANT'S CAUSEWAY (USA)","Anne":""},{"Sira":"5","At":"APPROPRIATE GUEST","AtId":"114777","Jokey":"HALİS KARATAŞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":null,"Gny":1.9,"Sonuc":"1","Form":"","Derece":"1.31.67","Baba":"TEOFILO (IRE)","Anne":""},{"Sira":"6","At":"CHESTNUT HONEY","AtId":"112650","Jokey":"ENES BOZDAĞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":null,"Gny":12.3,"Sonuc":"6","Form":"","Derece":"1.32.92","Baba":"UNACCOUNTED FOR (USA)","Anne":""},{"Sira":"7","At":"CROCUS FLOWER","AtId":"114609","Jokey":"KAANCAN GÖKÇE","JokeyId":"","Yas":"2","KiloText":"57","HP":"11","St":"","AgfRank":null,"AgfPct":null,"Gny":53.65,"Sonuc":"2","Form":"","Derece":"1.31.96","Baba":"WIENER WALZER (GER)","Anne":""},{"Sira":"8","At":"EXALTED","AtId":"117014","Jokey":"GÖRKEM ÖZÇELİK","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":null,"Gny":26.05,"Sonuc":"9","Form":"","Derece":"1.35.01","Baba":"AMBASSADOR* (GER)","Anne":""},{"Sira":"9","At":"LADY OF HONOUR","AtId":"116056","Jokey":"ALİ YILDIZ","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":null,"Gny":14.9,"Sonuc":"3","Form":"","Derece":"1.32.34","Baba":"GREEN DESERT (USA)","Anne":""},{"Sira":"10","At":"MILKYWAY","AtId":"114020","Jokey":"BURAK AKÇAY","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":null,"Gny":46.85,"Sonuc":"8","Form":"","Derece":"1.34.82","Baba":"BUSHRANGER (IRE)","Anne":""},{"Sira":"11","At":"OLUNIA","AtId":"116005","Jokey":"ALİ KAÇMAZ","JokeyId":"","Yas":"2","KiloText":"57","HP":"","St":"","AgfRank":null,"AgfPct":null,"Gny":42.3,"Sonuc":"10","Form":"","Derece":"1.35.52","Baba":"TEOFILO (IRE)","Anne":""}]},{"KosuNo":"9","KosuKodu":"EBY20261226K09","Saat":"","Sehir":"İstanbul","SehirId":1,"Tip":"Handikap 15/DHÖW","Grup":"","Cinsiyet":"","Mesafe":"1400","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"KOÇİNOĞLU","AtId":"108890","Jokey":"MUHAMMED MİR BİLGİN","JokeyId":"","Yas":"3","KiloText":"59.5","HP":"53","St":"","AgfRank":null,"AgfPct":null,"Gny":12.05,"Sonuc":"14","Form":"","Derece":"1.37.89","Baba":"SARRAF","Anne":""},{"Sira":"2","At":"HULUSİBEY","AtId":"108724","Jokey":"EFE AKPINAR","JokeyId":"","Yas":"3","KiloText":"56","HP":"52","St":"","AgfRank":null,"AgfPct":null,"Gny":9.05,"Sonuc":"1","Form":"","Derece":"1.33.20","Baba":"SEZGİNBEY","Anne":""},{"Sira":"3","At":"ABİMSİN","AtId":"108818","Jokey":"ERHAN AKTUĞ","JokeyId":"","Yas":"3","KiloText":"58.5","HP":"51","St":"","AgfRank":null,"AgfPct":null,"Gny":3.25,"Sonuc":"2","Form":"","Derece":"1.33.35","Baba":"ATOMKARINCA","Anne":""},{"Sira":"4","At":"EFE KAPTAN","AtId":"108376","Jokey":"BERKAY BÜLBÜL","JokeyId":"","Yas":"3","KiloText":"55.5","HP":"51","St":"","AgfRank":null,"AgfPct":null,"Gny":14.85,"Sonuc":"10","Form":"","Derece":"1.35.71","Baba":"ATAK","Anne":""},{"Sira":"5","At":"RASTGELOĞLUM","AtId":"111958","Jokey":"MEHMET KAYA","JokeyId":"","Yas":"3","KiloText":"57.5","HP":"49","St":"","AgfRank":null,"AgfPct":null,"Gny":5.1,"Sonuc":"3","Form":"","Derece":"1.33.91","Baba":"GOBAKBEY","Anne":""},{"Sira":"6","At":"SERGÜZEŞT","AtId":"111279","Jokey":"AYHAN KURŞUN","JokeyId":"","Yas":"3","KiloText":"57","HP":"48","St":"","AgfRank":null,"AgfPct":null,"Gny":4.45,"Sonuc":"6","Form":"","Derece":"1.34.12","Baba":"BİLGİN","Anne":""},{"Sira":"7","At":"KESTEL YİĞİDİ","AtId":"116183","Jokey":"ENES BOZDAĞ","JokeyId":"","Yas":"3","KiloText":"56","HP":"46","St":"","AgfRank":null,"AgfPct":null,"Gny":7,"Sonuc":"12","Form":"","Derece":"1.36.47","Baba":"AYABAKAN","Anne":""},{"Sira":"8","At":"DAĞYIKAN","AtId":"111839","Jokey":"ALİ YILDIZ","JokeyId":"","Yas":"3","KiloText":"55","HP":"44","St":"","AgfRank":null,"AgfPct":null,"Gny":7,"Sonuc":"7","Form":"","Derece":"1.34.58","Baba":"HIZLITAY","Anne":""},{"Sira":"9","At":"TAŞKARA","AtId":"111838","Jokey":"BURAK AKÇAY","JokeyId":"","Yas":"3","KiloText":"54.5","HP":"43","St":"","AgfRank":null,"AgfPct":null,"Gny":26.9,"Sonuc":"5","Form":"","Derece":"1.33.94","Baba":"İZBATUR","Anne":""},{"Sira":"10","At":"TİRİLYELİ","AtId":"111570","Jokey":"ADEM ASLAN","JokeyId":"","Yas":"3","KiloText":"53.5","HP":"41","St":"","AgfRank":null,"AgfPct":null,"Gny":13.95,"Sonuc":"9","Form":"","Derece":"1.35.41","Baba":"TURBO","Anne":""},{"Sira":"11","At":"KAHRAMAN FATİH","AtId":"111056","Jokey":"GÖKHAN BEKTAŞ","JokeyId":"","Yas":"3","KiloText":"52.5","HP":"39","St":"","AgfRank":null,"AgfPct":null,"Gny":19.65,"Sonuc":"11","Form":"","Derece":"1.36.01","Baba":"DEMİRKAZIK","Anne":""},{"Sira":"12","At":"ARABIAN NIGHTS","AtId":"110255","Jokey":"UĞUR LEVENT","JokeyId":"","Yas":"3","KiloText":"52.5","HP":"39","St":"","AgfRank":null,"AgfPct":null,"Gny":58.4,"Sonuc":"13","Form":"","Derece":"1.37.04","Baba":"RİKARDO","Anne":""},{"Sira":"13","At":"KAYZE","AtId":"108004","Jokey":"GÖRKEM ÖZÇELİK","JokeyId":"","Yas":"3","KiloText":"52.5","HP":"39","St":"","AgfRank":null,"AgfPct":null,"Gny":17.05,"Sonuc":"4","Form":"","Derece":"1.33.92","Baba":"RİKARDO","Anne":""},{"Sira":"14","At":"YÜREK ŞAH","AtId":"120899","Jokey":"ZÜLFÜKAR AYDOĞDİ","JokeyId":"","Yas":"3","KiloText":"49","HP":"38","St":"","AgfRank":null,"AgfPct":null,"Gny":67,"Sonuc":"16","Form":"","Derece":"1.40.37","Baba":"TAMERİNOĞLU","Anne":""},{"Sira":"15","At":"RULER STONE","AtId":"109249","Jokey":"ALİ KAÇMAZ","JokeyId":"","Yas":"3","KiloText":"52","HP":"38","St":"","AgfRank":null,"AgfPct":null,"Gny":39.25,"Sonuc":"8","Form":"","Derece":"1.34.77","Baba":"ADANIR","Anne":""},{"Sira":"16","At":"NURİYE YENGE","AtId":"110809","Jokey":"UMUT BARLIK","JokeyId":"","Yas":"3","KiloText":"52","HP":"37","St":"","AgfRank":null,"AgfPct":null,"Gny":37.55,"Sonuc":"15","Form":"","Derece":"1.38.94","Baba":"BABA MEVLÜT","Anne":""}]}]},{"Ad":"Adana","SehirId":2,"Kosular":[{"KosuNo":"1","KosuKodu":"EBY20261226K01","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"Maiden/Satış/DHÖW","Grup":"","Cinsiyet":"","Mesafe":"1500","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"BESNİ","AtId":"111897","Jokey":"VEDAT ABİŞ","JokeyId":"","Yas":"3","KiloText":"57","HP":"35","St":"","AgfRank":null,"AgfPct":30.21,"Gny":2,"Sonuc":"1","Form":"","Derece":"1.42.11","Baba":"BATYSKAF (PL)","Anne":""},{"Sira":"2","At":"KRALIN OĞLU","AtId":"108186","Jokey":"ROJHAT KURT","JokeyId":"","Yas":"3","KiloText":"53","HP":"11","St":"","AgfRank":null,"AgfPct":1.18,"Gny":28.8,"Sonuc":"6","Form":"","Derece":"1.57.82","Baba":"ODİNHAN","Anne":""},{"Sira":"3","At":"ŞAFAKBERK","AtId":"107523","Jokey":"KEREM CAN ABİŞ","JokeyId":"","Yas":"3","KiloText":"53","HP":"24","St":"","AgfRank":null,"AgfPct":22.69,"Gny":2.7,"Sonuc":"2","Form":"","Derece":"1.42.49","Baba":"BERKSOY","Anne":""},{"Sira":"4","At":"ŞAMPİYONEREN","AtId":"122098","Jokey":"FATİH RÜSTEM BEBEK","JokeyId":"","Yas":"3","KiloText":"57","HP":"26","St":"","AgfRank":null,"AgfPct":14.32,"Gny":5.7,"Sonuc":"3","Form":"","Derece":"1.43.70","Baba":"ATOMKARINCA","Anne":""},{"Sira":"6","At":"LADY ŞAH","AtId":"122500","Jokey":"FATİH SULTAN MEHMET SANSAR","JokeyId":"","Yas":"3","KiloText":"55","HP":"","St":"","AgfRank":null,"AgfPct":4.45,"Gny":17.8,"Sonuc":"8","Form":"","Derece":"1.58.34","Baba":"GENUINE RULER (US)","Anne":""},{"Sira":"7","At":"MADAM DAISY","AtId":"108601","Jokey":"MEHMET ALİ AKGÖBEK","JokeyId":"","Yas":"3","KiloText":"55","HP":"34","St":"","AgfRank":null,"AgfPct":21.52,"Gny":4.05,"Sonuc":"4","Form":"","Derece":"1.44.66","Baba":"UÇANBEY","Anne":""},{"Sira":"8","At":"MOR GELİNCİK","AtId":"111817","Jokey":"MERT UYAR","JokeyId":"","Yas":"3","KiloText":"52","HP":"8","St":"","AgfRank":null,"AgfPct":0.96,"Gny":37.6,"Sonuc":"7","Form":"","Derece":"1.57.83","Baba":"AYABAKAN","Anne":""},{"Sira":"10","At":"PARLAK ELMAS","AtId":"113227","Jokey":"MEHMET TAHA COŞKUN","JokeyId":"","Yas":"3","KiloText":"53","HP":"10","St":"","AgfRank":null,"AgfPct":4.04,"Gny":31.35,"Sonuc":"5","Form":"","Derece":"1.45.56","Baba":"YAVUZCA","Anne":""}]},{"KosuNo":"2","KosuKodu":"EBY20261226K02","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"Handikap 16","Grup":"","Cinsiyet":"","Mesafe":"1300","Pist":"Kum","Atlar":[{"Sira":"1","At":"PRINCESS DENİZ","AtId":"108675","Jokey":"MUHAMMET ÖZDEMİR","JokeyId":"","Yas":"3","KiloText":"60.5","HP":"71","St":"","AgfRank":null,"AgfPct":5.98,"Gny":12.7,"Sonuc":"6","Form":"","Derece":"1.23.23","Baba":"CUVEE (USA)","Anne":""},{"Sira":"2","At":"DİPLOMAT ZAFER","AtId":"112648","Jokey":"ERCAN ÇANKAYA","JokeyId":"","Yas":"3","KiloText":"62","HP":"70","St":"","AgfRank":null,"AgfPct":1.99,"Gny":18.3,"Sonuc":"8","Form":"","Derece":"1.24.53","Baba":"DAI JIN (GB)","Anne":""},{"Sira":"3","At":"THAT BEATS ALL","AtId":"109638","Jokey":"SERHAT ÇELİK","JokeyId":"","Yas":"3","KiloText":"58","HP":"68","St":"","AgfRank":null,"AgfPct":11.64,"Gny":7.15,"Sonuc":"2","Form":"","Derece":"1.22.36","Baba":"GALILEO (IRE)","Anne":""},{"Sira":"4","At":"BİR KARA VEDAT","AtId":"111631","Jokey":"HIŞMAN ÇİZİK","JokeyId":"","Yas":"3","KiloText":"60.5","HP":"67","St":"","AgfRank":null,"AgfPct":42.16,"Gny":1.6,"Sonuc":"1","Form":"","Derece":"1.21.19","Baba":"EXPANSION (USA)","Anne":""},{"Sira":"5","At":"MYTHICAL MAN","AtId":"109676","Jokey":"VEDAT ABİŞ","JokeyId":"","Yas":"3","KiloText":"58","HP":"62","St":"","AgfRank":null,"AgfPct":22.34,"Gny":3.2,"Sonuc":"4","Form":"","Derece":"1.22.86","Baba":"OKAWANGO (USA)","Anne":""},{"Sira":"6","At":"MOON ROCK","AtId":"109955","Jokey":"MÜCAHİT BAYIR","JokeyId":"","Yas":"3","KiloText":"55","HP":"56","St":"","AgfRank":null,"AgfPct":6.87,"Gny":12.8,"Sonuc":"5","Form":"","Derece":"1.22.95","Baba":"EAGLE EYED (USA)","Anne":""},{"Sira":"7","At":"SPIC AND SPAN","AtId":"109025","Jokey":"MERT ALİ SOLMAZ","JokeyId":"","Yas":"3","KiloText":"55","HP":"56","St":"","AgfRank":null,"AgfPct":4.7,"Gny":13.8,"Sonuc":"7","Form":"","Derece":"1.24.21","Baba":"POWERSCOURT (GB)","Anne":""},{"Sira":"8","At":"MALCOOBA","AtId":"107644","Jokey":"FATİH SULTAN MEHMET SANSAR","JokeyId":"","Yas":"3","KiloText":"52","HP":"48","St":"","AgfRank":null,"AgfPct":2.4,"Gny":22.55,"Sonuc":"3","Form":"","Derece":"1.22.68","Baba":"APPROVE (IRE)","Anne":""},{"Sira":"9","At":"MERT KHAN","AtId":"108203","Jokey":"ERAY ÇİZİK","JokeyId":"","Yas":"3","KiloText":"52","HP":"46","St":"","AgfRank":null,"AgfPct":1.92,"Gny":27.15,"Sonuc":"9","Form":"","Derece":"1.26.30","Baba":"PERFECT STORM","Anne":""}]},{"KosuNo":"3","KosuKodu":"EBY20261226K03","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"Maiden/Satış/DHÖW","Grup":"","Cinsiyet":"","Mesafe":"1500","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"ATAERİ","AtId":"111738","Jokey":"FESİH ÇETİNBAŞ","JokeyId":"","Yas":"3","KiloText":"57","HP":"36","St":"","AgfRank":null,"AgfPct":23.21,"Gny":3.35,"Sonuc":"4","Form":"","Derece":"1.45.94","Baba":"TAMERİNOĞLU","Anne":""},{"Sira":"2","At":"DOĞU SEVDASI","AtId":"122385","Jokey":"DOĞUKAN KONUK","JokeyId":"","Yas":"3","KiloText":"55","HP":"6","St":"","AgfRank":null,"AgfPct":1.26,"Gny":18.4,"Sonuc":"7","Form":"","Derece":"2.02.14","Baba":"İBOCAN","Anne":""},{"Sira":"3","At":"GÖNÜL SARAYI","AtId":"111862","Jokey":"KEREM CAN ABİŞ","JokeyId":"","Yas":"3","KiloText":"53","HP":"30","St":"","AgfRank":null,"AgfPct":21.08,"Gny":3.45,"Sonuc":"2","Form":"","Derece":"1.44.34","Baba":"CAŞ","Anne":""},{"Sira":"4","At":"YARKAYA","AtId":"111709","Jokey":"MEHMET ALİ AKGÖBEK","JokeyId":"","Yas":"3","KiloText":"57","HP":"11","St":"","AgfRank":null,"AgfPct":3.76,"Gny":10.9,"Sonuc":"3","Form":"","Derece":"1.44.53","Baba":"ÖZGÜN","Anne":""},{"Sira":"6","At":"ARKAZGÜLÜ","AtId":"116351","Jokey":"ROJHAT KURT","JokeyId":"","Yas":"3","KiloText":"51","HP":"21","St":"","AgfRank":null,"AgfPct":1.56,"Gny":19.65,"Sonuc":"5","Form":"","Derece":"1.45.99","Baba":"ALTAHA","Anne":""},{"Sira":"9","At":"SERÇE KIZI","AtId":"108501","Jokey":"FATİH SULTAN MEHMET SANSAR","JokeyId":"","Yas":"3","KiloText":"55","HP":"36","St":"","AgfRank":null,"AgfPct":42.82,"Gny":1.7,"Sonuc":"1","Form":"","Derece":"1.43.72","Baba":"DEMİRKIR","Anne":""},{"Sira":"10","At":"UYGURKIZI","AtId":"116170","Jokey":"MEHMET TAHA COŞKUN","JokeyId":"","Yas":"3","KiloText":"53","HP":"24","St":"","AgfRank":null,"AgfPct":4.13,"Gny":14.05,"Sonuc":"6","Form":"","Derece":"1.46.46","Baba":"TAMERİNOĞLU","Anne":""}]},{"KosuNo":"4","KosuKodu":"EBY20261226K04","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"ŞARTLI 3","Grup":"","Cinsiyet":"","Mesafe":"1900","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"RÜZGAR UĞUR","AtId":"94369","Jokey":"MEHMET ÇELİK","JokeyId":"","Yas":"6","KiloText":"62","HP":"79","St":"","AgfRank":null,"AgfPct":7.24,"Gny":10.45,"Sonuc":"7","Form":"","Derece":"2.01.12","Baba":"UNACCOUNTED FOR (USA)","Anne":""},{"Sira":"2","At":"BABA RACİ","AtId":"98030","Jokey":"MERT UYAR","JokeyId":"","Yas":"5","KiloText":"60","HP":"82","St":"","AgfRank":null,"AgfPct":19.37,"Gny":2.45,"Sonuc":"1","Form":"","Derece":"1.58.81","Baba":"LION HEART (USA)","Anne":""},{"Sira":"3","At":"LAST SYMPHONY","AtId":"102603","Jokey":"MEHMET TAHA COŞKUN","JokeyId":"","Yas":"4","KiloText":"60","HP":"76","St":"","AgfRank":null,"AgfPct":5.35,"Gny":21.55,"Sonuc":"4","Form":"","Derece":"2.00.00","Baba":"PERFECT STORM","Anne":""},{"Sira":"4","At":"MY INVENTION","AtId":"98231","Jokey":"SERHAT ÇELİK","JokeyId":"","Yas":"5","KiloText":"60","HP":"62","St":"","AgfRank":null,"AgfPct":16.36,"Gny":5.3,"Sonuc":"6","Form":"","Derece":"2.00.39","Baba":"POPULAR DEMAND","Anne":""},{"Sira":"5","At":"KNOW WORTH","AtId":"107875","Jokey":"ENES ATLAMAZ","JokeyId":"","Yas":"3","KiloText":"58.5","HP":"72","St":"","AgfRank":null,"AgfPct":21.95,"Gny":4.05,"Sonuc":"2","Form":"","Derece":"1.58.92","Baba":"KANEKO","Anne":""},{"Sira":"6","At":"BON CHEVAL","AtId":"105014","Jokey":"ROJHAT KURT","JokeyId":"","Yas":"4","KiloText":"58","HP":"43","St":"","AgfRank":null,"AgfPct":12.58,"Gny":6.45,"Sonuc":"10","Form":"","Derece":"2.04.52","Baba":"SHAMARDAL (USA)","Anne":""},{"Sira":"7","At":"ŞEV","AtId":"100586","Jokey":"BERAT KELEŞOĞLU","JokeyId":"","Yas":"5","KiloText":"57","HP":"47","St":"","AgfRank":null,"AgfPct":0.99,"Gny":38.8,"Sonuc":"11","Form":"","Derece":"2.09.02","Baba":"CELTIC SWING (GB)","Anne":""},{"Sira":"8","At":"THE AUREL","AtId":"98754","Jokey":"KEREM CAN ABİŞ","JokeyId":"","Yas":"5","KiloText":"57","HP":"91","St":"","AgfRank":null,"AgfPct":9.89,"Gny":7.55,"Sonuc":"3","Form":"","Derece":"1.59.49","Baba":"CARDINAL PIONEER","Anne":""},{"Sira":"9","At":"ROCKIN TIZWAY","AtId":"109918","Jokey":"DOĞUKAN KONUK","JokeyId":"","Yas":"3","KiloText":"56.5","HP":"28","St":"","AgfRank":null,"AgfPct":2.88,"Gny":20.4,"Sonuc":"5","Form":"","Derece":"2.00.15","Baba":"VANCOUVER* (AUS)","Anne":""},{"Sira":"10","At":"MY LOVE GÖKSU","AtId":"102534","Jokey":"ÖZGÜR ORDU","JokeyId":"","Yas":"4","KiloText":"55","HP":"40","St":"","AgfRank":null,"AgfPct":1.52,"Gny":25.2,"Sonuc":"8","Form":"","Derece":"2.02.22","Baba":"SRI PEKAN (USA)","Anne":""},{"Sira":"11","At":"ELEGİE","AtId":"95595","Jokey":"TAMER BALİ","JokeyId":"","Yas":"6","KiloText":"55","HP":"56","St":"","AgfRank":null,"AgfPct":0.74,"Gny":43.1,"Sonuc":"9","Form":"","Derece":"2.02.34","Baba":"LION HEART (USA)","Anne":""},{"Sira":"12","At":"MAJESTIC ENDEAVOUR","AtId":"99967","Jokey":"MURAT AKDAĞ","JokeyId":"","Yas":"5","KiloText":"57","HP":"52","St":"","AgfRank":null,"AgfPct":1.12,"Gny":48.85,"Sonuc":"12","Form":"","Derece":"Derecesiz","Baba":"MOUNTAIN CAT (USA)","Anne":""}]},{"KosuNo":"5","KosuKodu":"EBY20261226K05","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"Kısa Vade Handikap 22/DHÖW","Grup":"","Cinsiyet":"","Mesafe":"1900","Pist":"Kum","Atlar":[{"Sira":"1","At":"BAY TOSUNOĞLU","AtId":"88855","Jokey":"VEDAT ABİŞ","JokeyId":"","Yas":"7","KiloText":"61","HP":"98","St":"","AgfRank":null,"AgfPct":15.75,"Gny":6.55,"Sonuc":"7","Form":"","Derece":"2.18.28","Baba":"HABERBATUR","Anne":""},{"Sira":"2","At":"GÜÇLÜ PRENS","AtId":"95797","Jokey":"ERAY ÇİZİK","JokeyId":"","Yas":"6","KiloText":"59","HP":"94","St":"","AgfRank":null,"AgfPct":6.03,"Gny":21.1,"Sonuc":"5","Form":"","Derece":"2.17.74","Baba":"HABERBATUR","Anne":""},{"Sira":"3","At":"TAÇYİĞİT","AtId":"109885","Jokey":"SERHAT ÇELİK","JokeyId":"","Yas":"5","KiloText":"59","HP":"94","St":"","AgfRank":null,"AgfPct":6.81,"Gny":8.4,"Sonuc":"2","Form":"","Derece":"2.16.81","Baba":"RİKARDO","Anne":""},{"Sira":"4","At":"İSMET ABİ","AtId":"106338","Jokey":"MEHMET SALİH ÇELİK","JokeyId":"","Yas":"4","KiloText":"56","HP":"91","St":"","AgfRank":null,"AgfPct":13.78,"Gny":3.2,"Sonuc":"4","Form":"","Derece":"2.17.54","Baba":"HİSARHAN","Anne":""},{"Sira":"5","At":"LİDERKATI","AtId":"107299","Jokey":"HIŞMAN ÇİZİK","JokeyId":"","Yas":"4","KiloText":"56","HP":"91","St":"","AgfRank":null,"AgfPct":15.71,"Gny":4.95,"Sonuc":"6","Form":"","Derece":"2.18.21","Baba":"SAĞANAK","Anne":""},{"Sira":"6","At":"AZER IN MY HEART","AtId":"105393","Jokey":"ERCAN ÇANKAYA","JokeyId":"","Yas":"4","KiloText":"55","HP":"89","St":"","AgfRank":null,"AgfPct":7.87,"Gny":9.35,"Sonuc":"8","Form":"","Derece":"2.22.95","Baba":"ŞÖVALYE","Anne":""},{"Sira":"7","At":"FENNAN","AtId":"101925","Jokey":"MEHMET AKYAVUZ","JokeyId":"","Yas":"5","KiloText":"54","HP":"84","St":"","AgfRank":null,"AgfPct":5.57,"Gny":10.25,"Sonuc":"10","Form":"","Derece":"2.31.01","Baba":"ŞÖVALYE","Anne":""},{"Sira":"8","At":"SAPANCA AĞASI","AtId":"111365","Jokey":"MÜSLÜM ÇELİK","JokeyId":"","Yas":"4","KiloText":"52","HP":"82","St":"","AgfRank":null,"AgfPct":15.34,"Gny":4.7,"Sonuc":"1","Form":"","Derece":"2.16.58","Baba":"ÖZGÜNHAN","Anne":""},{"Sira":"9","At":"ERKURT","AtId":"111448","Jokey":"MERT ALİ SOLMAZ","JokeyId":"","Yas":"4","KiloText":"52","HP":"79","St":"","AgfRank":null,"AgfPct":8.68,"Gny":7.7,"Sonuc":"3","Form":"","Derece":"2.17.15","Baba":"TÜMÖZ BEY","Anne":""},{"Sira":"10","At":"CANMERT","AtId":"112176","Jokey":"MÜCAHİT BAYIR","JokeyId":"","Yas":"4","KiloText":"50","HP":"74","St":"","AgfRank":null,"AgfPct":4.46,"Gny":17.3,"Sonuc":"9","Form":"","Derece":"2.27.27","Baba":"İBOCAN","Anne":""}]},{"KosuNo":"6","KosuKodu":"EBY20261226K06","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"KV-9","Grup":"","Cinsiyet":"","Mesafe":"1400","Pist":"Kum","Atlar":[{"Sira":"1","At":"RATTLESNAKE","AtId":"114545","Jokey":"MEHMET SALİH ÇELİK","JokeyId":"","Yas":"2","KiloText":"59","HP":"95","St":"","AgfRank":null,"AgfPct":66.41,"Gny":1.3,"Sonuc":"1","Form":"","Derece":"1.29.31","Baba":"YONAGUSKA (USA)","Anne":""},{"Sira":"2","At":"ANATOLIAN HERO","AtId":"113845","Jokey":"MÜSLÜM ÇELİK","JokeyId":"","Yas":"2","KiloText":"57","HP":"72","St":"","AgfRank":null,"AgfPct":8.55,"Gny":8.6,"Sonuc":"4","Form":"","Derece":"1.30.05","Baba":"VICTORY GALLOP (CAN)","Anne":""},{"Sira":"3","At":"BABA OCAĞI","AtId":"116114","Jokey":"VEDAT ABİŞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"80","St":"","AgfRank":null,"AgfPct":15.06,"Gny":4.45,"Sonuc":"5","Form":"","Derece":"1.30.71","Baba":"ZOFFANY (IRE)","Anne":""},{"Sira":"4","At":"EMANET","AtId":"115537","Jokey":"ERCAN ÇANKAYA","JokeyId":"","Yas":"2","KiloText":"57","HP":"59","St":"","AgfRank":null,"AgfPct":4.57,"Gny":9.8,"Sonuc":"3","Form":"","Derece":"1.29.66","Baba":"VELOCIRAPTOR (GB)","Anne":""},{"Sira":"5","At":"MY LITTLE BOY","AtId":"113597","Jokey":"FESİH ÇETİNBAŞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"58","St":"","AgfRank":null,"AgfPct":0.37,"Gny":17.3,"Sonuc":"7","Form":"","Derece":"1.36.20","Baba":"MANDURO (GER)","Anne":""},{"Sira":"6","At":"RED VICTORY","AtId":"115851","Jokey":"FATİH SULTAN MEHMET SANSAR","JokeyId":"","Yas":"2","KiloText":"57","HP":"58","St":"","AgfRank":null,"AgfPct":1.17,"Gny":15.4,"Sonuc":"2","Form":"","Derece":"1.29.37","Baba":"BOSPORUS (IRE)","Anne":""},{"Sira":"7","At":"YURIBOYKA","AtId":"114364","Jokey":"MEHMET AKYAVUZ","JokeyId":"","Yas":"2","KiloText":"57","HP":"65","St":"","AgfRank":null,"AgfPct":3.89,"Gny":9.7,"Sonuc":"6","Form":"","Derece":"1.30.82","Baba":"KING ALEX","Anne":""}]},{"KosuNo":"7","KosuKodu":"EBY20261226K07","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"ŞARTLI 4/Dişi","Grup":"","Cinsiyet":"Dişi","Mesafe":"1300","Pist":"Kum","Atlar":[{"Sira":"1","At":"HIDDEN ISLAND","AtId":"115192","Jokey":"KEREM CAN ABİŞ","JokeyId":"","Yas":"2","KiloText":"53","HP":"46","St":"","AgfRank":null,"AgfPct":null,"Gny":4.95,"Sonuc":"2","Form":"","Derece":"1.24.88","Baba":"BOSPORUS (IRE)","Anne":""},{"Sira":"2","At":"LADY TATMAR","AtId":"115680","Jokey":"VEDAT ABİŞ","JokeyId":"","Yas":"2","KiloText":"57","HP":"40","St":"","AgfRank":null,"AgfPct":null,"Gny":7.4,"Sonuc":"7","Form":"","Derece":"1.28.39","Baba":"BOSPORUS (IRE)","Anne":""},{"Sira":"3","At":"ROLLER DEĞİŞTİ","AtId":"113324","Jokey":"HIŞMAN ÇİZİK","JokeyId":"","Yas":"2","KiloText":"57","HP":"44","St":"","AgfRank":null,"AgfPct":null,"Gny":2.6,"Sonuc":"3","Form":"","Derece":"1.25.35","Baba":"ROYAL ABJAR (USA)","Anne":""},{"Sira":"4","At":"ROSHANA","AtId":"114266","Jokey":"ERAY ÇİZİK","JokeyId":"","Yas":"2","KiloText":"57","HP":"40","St":"","AgfRank":null,"AgfPct":null,"Gny":2.1,"Sonuc":"1","Form":"","Derece":"1.24.22","Baba":"EXCEED AND EXCEL (AUS)","Anne":""},{"Sira":"5","At":"SHUEN","AtId":"114449","Jokey":"SALİH ÇELİK","JokeyId":"","Yas":"2","KiloText":"57","HP":"38","St":"","AgfRank":null,"AgfPct":null,"Gny":7.1,"Sonuc":"4","Form":"","Derece":"1.25.81","Baba":"UNACCOUNTED FOR (USA)","Anne":""},{"Sira":"6","At":"HEART SHOT","AtId":"116490","Jokey":"FATİH RÜSTEM BEBEK","JokeyId":"","Yas":"2","KiloText":"55","HP":"31","St":"","AgfRank":null,"AgfPct":null,"Gny":7.1,"Sonuc":"6","Form":"","Derece":"1.26.28","Baba":"DEHERE (USA)","Anne":""},{"Sira":"7","At":"LADY ALİS","AtId":"112848","Jokey":"MEHMET ALİ AKGÖBEK","JokeyId":"","Yas":"2","KiloText":"55","HP":"32","St":"","AgfRank":null,"AgfPct":null,"Gny":9.4,"Sonuc":"5","Form":"","Derece":"1.25.88","Baba":"NATIVE KHAN (FR)","Anne":""}]},{"KosuNo":"8","KosuKodu":"EBY20261226K08","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"Maiden/Satış/DHÖW","Grup":"","Cinsiyet":"","Mesafe":"1500","Pist":"Sentetik","Atlar":[{"Sira":"1","At":"HIZLI ÖZGÜN","AtId":"116233","Jokey":"MEHMET SALİH ÇELİK","JokeyId":"","Yas":"3","KiloText":"57","HP":"11","St":"","AgfRank":null,"AgfPct":null,"Gny":2.3,"Sonuc":"2","Form":"","Derece":"1.43.66","Baba":"SÜLO","Anne":""},{"Sira":"2","At":"KAYADAĞI","AtId":"108734","Jokey":"ROJHAT KURT","JokeyId":"","Yas":"3","KiloText":"53","HP":"6","St":"","AgfRank":null,"AgfPct":null,"Gny":3,"Sonuc":"5","Form":"","Derece":"1.46.90","Baba":"ERSİNAN","Anne":""},{"Sira":"3","At":"ÖLDÜRMEYEN GÜÇLENDİRİR","AtId":"117348","Jokey":"İSMAİL KATI","JokeyId":"","Yas":"3","KiloText":"57","HP":"8","St":"","AgfRank":null,"AgfPct":null,"Gny":11.75,"Sonuc":"3","Form":"","Derece":"1.45.00","Baba":"ARASLI","Anne":""},{"Sira":"5","At":"YALKINOĞLU","AtId":"111724","Jokey":"MEHMET KIYAK","JokeyId":"","Yas":"3","KiloText":"54","HP":"29","St":"","AgfRank":null,"AgfPct":null,"Gny":3.9,"Sonuc":"1","Form":"","Derece":"1.43.63","Baba":"KOŞAYALP","Anne":""},{"Sira":"6","At":"AKGÜL HANIM","AtId":"111815","Jokey":"MEHMET TAHA COŞKUN","JokeyId":"","Yas":"3","KiloText":"53","HP":"32","St":"","AgfRank":null,"AgfPct":null,"Gny":3,"Sonuc":"4","Form":"","Derece":"1.45.60","Baba":"ÖZGÜNHAN","Anne":""},{"Sira":"7","At":"GÜLGÜLAY","AtId":"116331","Jokey":"MEHMET ÇELİK","JokeyId":"","Yas":"3","KiloText":"55","HP":"19","St":"","AgfRank":null,"AgfPct":null,"Gny":24.35,"Sonuc":"7","Form":"","Derece":"1.50.49","Baba":"ALTAHA","Anne":""},{"Sira":"8","At":"SİHİRLİDÜŞ","AtId":"116292","Jokey":"MEHMET ALİ AKGÖBEK","JokeyId":"","Yas":"3","KiloText":"55","HP":"8","St":"","AgfRank":null,"AgfPct":null,"Gny":17,"Sonuc":"8","Form":"","Derece":"1.55.89","Baba":"BİLGİN","Anne":""},{"Sira":"9","At":"UÇAN TURBOCU","AtId":"111559","Jokey":"SALİH ÇELİK","JokeyId":"","Yas":"3","KiloText":"55","HP":"25","St":"","AgfRank":null,"AgfPct":null,"Gny":4.35,"Sonuc":"6","Form":"","Derece":"1.47.99","Baba":"TURBO","Anne":""}]},{"KosuNo":"9","KosuKodu":"EBY20261226K09","Saat":"","Sehir":"Adana","SehirId":2,"Tip":"Handikap 14/DHÖW","Grup":"","Cinsiyet":"","Mesafe":"1300","Pist":"Kum","Atlar":[{"Sira":"1","At":"BOZALAN","AtId":"116242","Jokey":"MEHMET AKYAVUZ","JokeyId":"","Yas":"3","KiloText":"59.5","HP":"46","St":"","AgfRank":null,"AgfPct":null,"Gny":11.6,"Sonuc":"2","Form":"","Derece":"1.31.99","Baba":"VOLGA.2","Anne":""},{"Sira":"2","At":"KAĞANPU","AtId":"113274","Jokey":"MEHMET SALİH ÇELİK","JokeyId":"","Yas":"3","KiloText":"58","HP":"43","St":"","AgfRank":null,"AgfPct":null,"Gny":8.2,"Sonuc":"4","Form":"","Derece":"1.32.80","Baba":"HALİD","Anne":""},{"Sira":"3","At":"KURT BAKIŞLI","AtId":"112007","Jokey":"KEREM CAN ABİŞ","JokeyId":"","Yas":"3","KiloText":"55","HP":"43","St":"","AgfRank":null,"AgfPct":null,"Gny":2.65,"Sonuc":"3","Form":"","Derece":"1.32.12","Baba":"TURBO","Anne":""},{"Sira":"4","At":"HERKÜLBEY","AtId":"109044","Jokey":"ENES ATLAMAZ","JokeyId":"","Yas":"3","KiloText":"54.5","HP":"42","St":"","AgfRank":null,"AgfPct":null,"Gny":45.95,"Sonuc":"12","Form":"","Derece":"1.36.68","Baba":"HABERBATUR","Anne":""},{"Sira":"5","At":"EDESSA KRALI","AtId":"117097","Jokey":"VEDAT ABİŞ","JokeyId":"","Yas":"3","KiloText":"57","HP":"41","St":"","AgfRank":null,"AgfPct":null,"Gny":4.4,"Sonuc":"1","Form":"","Derece":"1.31.50","Baba":"ALTAHA","Anne":""},{"Sira":"6","At":"ASİLBULUT","AtId":"109032","Jokey":"HIŞMAN ÇİZİK","JokeyId":"","Yas":"3","KiloText":"56.5","HP":"40","St":"","AgfRank":null,"AgfPct":null,"Gny":11.1,"Sonuc":"13","Form":"","Derece":"1.37.58","Baba":"TURBO","Anne":""},{"Sira":"7","At":"PESENHAN","AtId":"111843","Jokey":"MÜSLÜM ÇELİK","JokeyId":"","Yas":"3","KiloText":"56","HP":"39","St":"","AgfRank":null,"AgfPct":null,"Gny":6.3,"Sonuc":"16","Form":"","Derece":"1.38.15","Baba":"ARASLI","Anne":""},{"Sira":"8","At":"ARKANBERK","AtId":"111873","Jokey":"MERT GÖKALP ARSLAN","JokeyId":"","Yas":"3","KiloText":"55.5","HP":"38","St":"","AgfRank":null,"AgfPct":null,"Gny":28.35,"Sonuc":"10","Form":"","Derece":"1.36.20","Baba":"CAŞ","Anne":""},{"Sira":"9","At":"RAYNART","AtId":"122425","Jokey":"MEHMET KIYAK","JokeyId":"","Yas":"3","KiloText":"53.5","HP":"38","St":"","AgfRank":null,"AgfPct":null,"Gny":17.35,"Sonuc":"15","Form":"","Derece":"1.38.12","Baba":"ÖZHABER","Anne":""},{"Sira":"10","At":"ZUBİR","AtId":"112279","Jokey":"MEHMET TAHA COŞKUN","JokeyId":"","Yas":"3","KiloText":"55.5","HP":"38","St":"","AgfRank":null,"AgfPct":null,"Gny":30.1,"Sonuc":"9","Form":"","Derece":"1.33.68","Baba":"MERKÜR","Anne":""},{"Sira":"11","At":"SELİM USTA","AtId":"117622","Jokey":"ERCAN ÇANKAYA","JokeyId":"","Yas":"3","KiloText":"55.5","HP":"38","St":"","AgfRank":null,"AgfPct":null,"Gny":22.3,"Sonuc":"11","Form":"","Derece":"1.36.29","Baba":"BAYDANHAN","Anne":""},{"Sira":"12","At":"KIR ZİNCİRLERİNİ","AtId":"109832","Jokey":"ERAY ÇİZİK","JokeyId":"","Yas":"3","KiloText":"55","HP":"37","St":"","AgfRank":null,"AgfPct":null,"Gny":18.05,"Sonuc":"6","Form":"","Derece":"1.33.09","Baba":"RİKARDO","Anne":""},{"Sira":"13","At":"ATLAS HAN","AtId":"116197","Jokey":"FATİH SULTAN MEHMET SANSAR","JokeyId":"","Yas":"3","KiloText":"55","HP":"37","St":"","AgfRank":null,"AgfPct":null,"Gny":28.4,"Sonuc":"8","Form":"","Derece":"1.33.66","Baba":"HÜRBATUR","Anne":""},{"Sira":"14","At":"DİYAREFE","AtId":"110573","Jokey":"ROJHAT KURT","JokeyId":"","Yas":"3","KiloText":"52","HP":"37","St":"","AgfRank":null,"AgfPct":null,"Gny":52.2,"Sonuc":"14","Form":"","Derece":"1.37.82","Baba":"BOZDAĞ","Anne":""},{"Sira":"15","At":"VAHİT BEY","AtId":"111966","Jokey":"MERT ALİ SOLMAZ","JokeyId":"","Yas":"3","KiloText":"55","HP":"37","St":"","AgfRank":null,"AgfPct":null,"Gny":18.6,"Sonuc":"5","Form":"","Derece":"1.33.00","Baba":"HABERBATUR","Anne":""},{"Sira":"16","At":"BEŞPINAR","AtId":"116348","Jokey":"MEHMET ALİ AKGÖBEK","JokeyId":"","Yas":"3","KiloText":"54.5","HP":"36","St":"","AgfRank":null,"AgfPct":null,"Gny":47.15,"Sonuc":"7","Form":"","Derece":"1.33.13","Baba":"EMAEL (PL)","Anne":""}]}]}],"Bilgi":"eBayi program/sonuc koprusu - Gunluk-Arastirma uretimi"}</script>
+<script>
+let DATA = null;
+try { DATA = JSON.parse(document.getElementById('data').textContent); } catch(e) {}
+if (!DATA || !DATA.Tarih) DATA = null;   // ham şablon (file://) — uygulama bilgisiyle aç
+let DAYS = [];
+let DONEM = (DATA && DATA.Donem) || new Date().getFullYear();
+let OPEN_BODIES = {};   // açılan koşu kartları: yeniden çizimde de açık kalsın
+let dayIdx = 0;
+let cityIdx = -1;
+
+function initFromData(){
+  DONEM = DATA.Donem || new Date().getFullYear();
+  DAYS = (DATA.Tarihler && DATA.Tarihler.length) ? DATA.Tarihler : [{Tarih:DATA.Tarih, Hava:DATA.Hava, Sehirler:DATA.Sehirler}];
+  dayIdx = Math.max(0, DAYS.findIndex(d => d.Tarih === DATA.Tarih));
+  cityIdx = -1;
+}
+
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VLABEL = {KUM:'Kumcu', CIM:'Çimci', SENT:'Sentetikçi', DENGELI:'Dengeli', YOK:'—'};
+const VCLS = {KUM:'b-kum', CIM:'b-cim', SENT:'b-dengeli', DENGELI:'b-dengeli', YOK:'b-yok'};
+
+function temaUygula(t, kaydet){
+  t = (t === 'light') ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try {
+    var mt = document.querySelector('meta[name="theme-color"]');
+    if (mt) mt.setAttribute('content', t === 'light' ? '#f5f7fb' : '#0f1115');
+    if (kaydet) localStorage.setItem('at-tema', t);
+  } catch(e){}
+  var btn = document.getElementById('themetog');
+  if (btn) btn.textContent = t === 'dark' ? 'Açık tema' : 'Koyu tema';
+}
+function toggleTheme(){
+  temaUygula(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+}
+(function(){
+  var t = '';
+  try { t = localStorage.getItem('at-tema') || ''; } catch(e){}
+  if (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) t = 'light';
+  temaUygula(t || 'dark', false);
+  try {
+    if (window.innerWidth <= 980) {
+      var jd = document.getElementById('jkDetay');
+      if (jd) jd.removeAttribute('open');
+    }
+  } catch(e){}
+})();
+
+function isPast(tarih){
+  const p = tarih.split('/'); if (p.length !== 3) return false;
+  const d = new Date(+p[2], +p[1]-1, +p[0]);
+  const t = new Date(); t.setHours(0,0,0,0);
+  return d < t;
+}
+
+function currentDay(){ return DAYS[dayIdx]; }
+function currentCity(){ return (cityIdx >= 0) ? (currentDay().Sehirler||[])[cityIdx] : null; }
+
+function renderSub(){
+  const d = currentDay() || { Tarih: DATA.Tarih || '', Hava: DATA.Hava };
+  const c = currentCity();
+  const label = c ? kisaYer(c.Ad) : 'Tüm koşular (yurt içi + yurt dışı)';
+  document.getElementById('sub').textContent =
+    `Tarih: ${d.Tarih}${gunAdi(d.Tarih)} · ${label}` + (d.Hava ? ` · ${d.Hava}` : '') + ` · Dönem: ${DONEM}` + (DATA.Uretim ? ` · Üretim: ${DATA.Uretim}` : '')
+    + (DATA.Uyari ? ` · ⚠ ${DATA.Uyari}` : '')
+    + (DATA.__api__ === false
+        ? ' · site saatlik güncellenir'
+        : ((DATA.Bilgi && !DATA.Uyari) ? ` · ⓘ ${DATA.Bilgi}` : ''))
+    + ' · sürüm 13.12-1';
+}
+
+function gunAdi(tr){ const p=String(tr||'').split(/[./]/); if(p.length<3) return ''; const dt=new Date(Number(p[2]),Number(p[1])-1,Number(p[0])); if(isNaN(dt)) return ''; const g=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi']; return ' ('+g[dt.getDay()]+')'; }
+function isoOf(d){ const x=new Date(d.getTime()-d.getTimezoneOffset()*60000); return x.toISOString().slice(0,10); }
+function isoFromTR(s){ const p=(s||'').split('/'); if(p.length===3) return `${p[2]}-${p[1]}-${p[0]}`; return isoOf(new Date()); }
+let currentAbort = null;
+let loadSeq = 0;
+let lastGoodIso = null;
+function isoToTR(iso){ const p=(iso||'').split('-'); return p.length===3 ? (p[2]+'/'+p[1]+'/'+p[0]) : iso; }
+function prevIso(iso){
+  const p=(iso||'').split('-'); if(p.length!==3) return isoOf(new Date());
+  const d=new Date(+p[0], +p[1]-1, +p[2]); d.setDate(d.getDate()-1); return isoOf(d);
+}
+function ensureBanner(){
+  let b=document.getElementById('loadbanner');
+  if(!b){ b=document.createElement('div'); b.id='loadbanner'; b.className='loadbanner'; document.body.appendChild(b); }
+  b.className='loadbanner'; b.style.display='block'; return b;
+}
+let bannerTimer = null;
+function hideBanner(){
+  const b=document.getElementById('loadbanner'); if(b) b.style.display='none';
+  if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer=null; }
+}
+function showError(msg, iso, sessiz){
+  const b=ensureBanner();
+  b.className = sessiz ? 'loadbanner' : 'errorbar';
+  let extra='';
+  if (lastGoodIso) { extra=' <button onclick="loadDate(\''+lastGoodIso+'\')">Son veriye dön</button>'; }
+  b.innerHTML=esc(msg)+' <button onclick="loadDate(\''+iso+'\')">Tekrar dene</button>'+extra+' <button aria-label="Kapat" onclick="hideBanner()">✕</button>';
+  if (bannerTimer) clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(hideBanner, sessiz ? 5000 : 12000);
+}
+let istenenIso = '';
+let loadInFlight = false;
+let SON_NAV = Date.now();   // kullanıcının bilinçli tarih seçimi (gece devrini bozmasın)
+function loadDate(iso, push, yabanciOverride, sessiz, force){
+  if (location.protocol === 'file:') { alert('Tarih değiştirmek için uygulamayı calistir.bat ile (sunucu modunda) açın.'); return; }
+  if (!sessiz) SON_NAV = Date.now();
+  // Aynı gün zaten yükleniyorsa isteği baştan başlatma (uzun süren çekim iptal olmasın).
+  if (loadInFlight && iso === istenenIso) return;
+  const qs = new URLSearchParams(location.search);
+  const hizli = qs.get('hizli') !== '0';
+  const yabanci = (typeof yabanciOverride === 'boolean') ? yabanciOverride : (qs.get('yabanci') === '1');
+  const bugunIso = isoOf(new Date());
+  const gelecek = iso > bugunIso;          // yarın/sonrası: TJK programı henüz yok
+  const seq = ++loadSeq;                   // her istek kendi numarasını alır
+  istenenIso = iso;
+  loadInFlight = true;
+  const b = ensureBanner();
+  b.className='loadbanner';
+  b.innerHTML='Yükleniyor… '+esc(iso)+' <span class="small">(sayfa ve at geçmişi çekiliyor, birkaç saniye sürebilir)</span> <button onclick="loadDate(\''+prevIso(iso)+'\')">‹ Önceki gün</button> <button onclick="loadDate(\''+bugunIso+'\')">Bugüne dön</button>';
+  if (currentAbort) { try { currentAbort.abort(); } catch(e){} }
+  const ctl = window.AbortController ? new AbortController() : null;
+  currentAbort = ctl;
+  const opts = ctl ? { signal: ctl.signal } : {};
+  const to = setTimeout(function(){ if (ctl) { try { ctl.abort(); } catch(e){} } }, 100000);
+  fetch('/api/gun?tarih=' + encodeURIComponent(iso) + '&hizli=' + (hizli?'1':'0') + (yabanci?'&yabanci=1':'') + (force?'&tazele=1':''), opts)
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(p){
+      clearTimeout(to);
+      if (seq !== loadSeq) return;          // daha yeni bir istek başladı: bunun sonucu yok sayılır
+      loadInFlight = false;
+      DATA=p; initFromData();
+      // Yeni gün: konumsal kimlikli durumları sıfırla (r0..rN başka koşulara denk gelir)
+      OPEN_BODIES={}; KUPON_NS={}; TUR_CACHE_BOSALT(); TUR_STATE_BOSALT();
+      render(); hideBanner();
+      try { window.scrollTo(0,0); } catch(e){}
+      lastGoodIso = p.TarihISO || iso;
+      const geldiIso = p.TarihISO || isoFromTR(p.Tarih || '');
+      // Sessiz bayatlık koruması: istenen günü gösteriyoruz ama veri üretimden 18 saattir
+      // tazelemediyse kullanıcı bunu GÖRSÜN (17.12 "sessiz yeşil" dersi).
+      try {
+        const um = String(p.Uretim||'').match(/(\d{2})\.(\d{2})\.(\d{4})[ T](\d{2}):(\d{2})/);
+        if (um && geldiIso === iso) {
+          const ut = new Date(+um[3], +um[2]-1, +um[1], +um[4], +um[5]);
+          if ((Date.now() - ut.getTime()) > 18*3600*1000) {
+            const bv = ensureBanner();
+            bv.className = 'loadbanner';
+            bv.innerHTML = '<span style="color:#ff8a8a"><b>⚠ VERİ BAYAT</b></span> — en son üretim: '+esc(p.Uretim)+'. TJK yoğun olabilir; saat/AGF eksik görünebilir. Robot her saat yeniden deniyor.';
+          }
+        }
+      } catch(e){}
+      if (!gelecek && iso && geldiIso && geldiIso !== iso) {
+        // İstenen gün yayında/önbellekte yok: kırmızı hata yerine bilgi ver.
+        const bb = ensureBanner();
+        bb.className='loadbanner';
+        bb.innerHTML=esc(isoToTR(iso))+' yayında yok — '+(p.Tarih||'son veri')+' gösteriliyor.';
+        setTimeout(function(){ if(seq === loadSeq) hideBanner(); }, 4500);
+        // Oklar bayat "istenen gün"de ısrar edip her basışta boş döngü üretmesin:
+        istenenIso = geldiIso; try { renderDateNav(); } catch(e){}
+        return;
+      }
+      if (gelecek && iso && geldiIso && geldiIso !== iso) {
+        // Yarının programı henüz üretilmemişse son günü göster, kırmızı verme.
+        const bb = ensureBanner();
+        bb.className='loadbanner';
+        bb.innerHTML='Yarının programı henüz yayında değil — '+(p.Tarih||'son veri')+' gösteriliyor.';
+        setTimeout(function(){ if(seq === loadSeq) hideBanner(); }, 4500);
+        istenenIso = geldiIso; try { renderDateNav(); } catch(e){}
+        return;
+      }
+      if (push !== false) { try { history.pushState({tarih:iso}, '', '?tarih='+encodeURIComponent(iso)+'&hizli='+(hizli?'1':'0')+(yabanci?'&yabanci=1':'')); } catch(e){} }
+    })
+    .catch(function(e){
+      clearTimeout(to);
+      if (seq !== loadSeq) return;          // iptal edilen eski istek: kırmızı uyarı verme
+      loadInFlight = false;
+      if (gelecek) {
+        // Gelecek gün verisi yoksa (404/503) kırmızı hata değil, bilgi göster.
+        const bb = ensureBanner();
+        bb.className='loadbanner';
+        bb.innerHTML='Yarının programı henüz yayında değil.';
+        setTimeout(function(){ if(seq === loadSeq) hideBanner(); }, 4500);
+        return;
+      }
+      const msg = (e && e.name === 'AbortError') ? 'zaman aşımı' : ((e && e.message) ? e.message : 'hata');
+      const shown = (DATA && DATA.Tarih) ? DATA.Tarih : '';
+      // Geçmiş gün yayında yoksa kırmızı hata değil, bilgi bandı göster.
+      const bb = ensureBanner();
+      bb.className = 'loadbanner';
+      bb.innerHTML = esc(isoToTR(iso)) + ' için veri alınamadı (' + esc(msg) + ').' +
+        (shown ? ' Şu an ' + esc(shown) + ' gösteriliyor.' : '') +
+        ' <button onclick="loadDate(\'' + iso + '\')">Tekrar dene</button>' +
+        (shown && DATA.TarihISO ? ' <button onclick="loadDate(\'' + DATA.TarihISO + '\')">Son veriye dön</button>' : '') +
+        ' <button aria-label="Kapat" onclick="hideBanner()">✕</button>';
+      if (bannerTimer) clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(hideBanner, 8000);
+    });
+}
+function navToDate(iso){ loadDate(iso); }
+function guncelle(){
+  if (location.protocol === 'file:' || !DATA) { location.reload(); return; }
+  // Görüntülenen tarihi tazele; kullanıcıyı bugüne ışınlama. "Güncelle" bilerek
+  // basıldığı için bayat önbellekten değil, tazesinden gelsin (tazele=1).
+  loadDate(DATA.TarihISO || isoOf(new Date()), false, undefined, false, true);
+  fetch('/api/kategoriler').then(r=>r.json()).then(d=>{ window.KAT_GRUP=(d&&d.Grup)||[]; }).catch(()=>{});
+  try { window.scrollTo(0,0); } catch(e){}
+}
+let OPEN_STATS={};
+function tumKosular(){ const out=[]; (DAYS||[]).forEach(d=>{ (d.Sehirler||[]).forEach(c=>{ (c.Kosular||[]).forEach(r=>out.push(r)); }); }); if(!out.length && DATA && DATA.Tarihler){ DATA.Tarihler.forEach(d=>{ (d.Sehirler||[]).forEach(c=>{ (c.Kosular||[]).forEach(r=>out.push(r)); }); }); } if(!out.length){ (DATA.Sehirler||[]).forEach(c=>{ (c.Kosular||[]).forEach(r=>out.push(r)); }); } return out; }
+function findRace(kodu){ const l=tumKosular(); for(let i=0;i<l.length;i++){ if(String(l[i].KosuKodu)===String(kodu)) return l[i]; } return null; }
+function mBand(m){
+  m=parseInt(m,10)||0;
+  return m<=1200?'<=1200':(m<=1600?'1201-1600':(m<=2000?'1601-2000':'2001+'));
+}
+window.statSec=function(kodu,key,val){
+  const r=findRace(kodu); if(!r) return;
+  r._statSel=r._statSel||{};
+  r._statSel[key]=val;
+  istatistikHesapla(kodu);
+};
+function raceCins(race){
+  if(race && (race.CinsiyetId==='1'||race.CinsiyetId==='2')) return race.CinsiyetId;
+  const t=String((race&&race.Tip)||'');
+  if(/dişi/i.test(t)) return '2';
+  if(/erkek/i.test(t)) return '1';
+  return '';
+}
+function statKontroller(race){
+  const sel=race._statSel||{};
+  const mb=(sel.mesafe!==undefined)?sel.mesafe:mBand(race.Mesafe);
+  const cn=(sel.cins!==undefined)?sel.cins:raceCins(race);
+  const gr=(sel.grup!==undefined)?sel.grup:(race.Grup||'');
+  const k=esc(race.KosuKodu);
+  const chip=(key,val,label,cur,extra)=>`<a class="sizebtn${cur===val?' sel':''}" href="#" onclick="event.stopPropagation();statSec('${k}','${key}','${val}');return false" ${extra||''}>${label}</a>`;
+  let h='<div class="small" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0 8px">';
+  h+='<span class="mut">Mesafe:</span>'+chip('mesafe','','Tümü',mb)+chip('mesafe','<=1200','≤1200',mb)+chip('mesafe','1201-1600','1201-1600',mb)+chip('mesafe','1601-2000','1601-2000',mb)+chip('mesafe','2001+','2001+',mb);
+  h+='</div><div class="small" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px">';
+  h+='<span class="mut">Cinsiyet:</span>'+chip('cins','','Tümü',cn)+chip('cins','2','Dişi',cn)+chip('cins','1','Erkek',cn);
+  const KAT_FALLBACK=['2 Yaşlı İngilizler','2 ve Yukarı İngilizler','3 Yaşlı İngilizler','3 ve Yukarı İngilizler','3 Yaşlı Araplar','3 ve Yukarı Araplar','4 Yaşlı Araplar','4 ve Yukarı İngilizler','4 ve Yukarı Araplar','5 ve Yukarı Araplar'];
+  const katList=(window.KAT_GRUP&&window.KAT_GRUP.length)?window.KAT_GRUP.map(g=>g.Ad):KAT_FALLBACK;
+  const katEt=function(a){ return String(a).replace(/^(\d+)\s+ve\s+Yukarı/, '$1 Yaş ve Yukarı'); };
+  let ops='<option value="">Tümü</option>';
+  katList.forEach(function(a){ ops+='<option value="'+esc(a)+'"'+(a===gr?' selected':'')+'>'+esc(katEt(a))+'</option>'; });
+  if(gr && !(window.KAT_GRUP||[]).some(g=>g.Ad===gr)){ ops+='<option value="'+esc(gr)+'" selected>'+esc(gr)+'</option>'; }
+  h+='<span class="mut" style="margin-left:6px">Kategori:</span><select onchange="statSec(\''+k+'\',\'grup\',this.value)" style="padding:3px 6px;font-size:11.5px">'+ops+'</select>';
+  h+='</div>';
+  return h;
+}
+async function istatistikHesapla(kodu){
+  const race=findRace(kodu); if(!race) return;
+  const tip=race.Tip||'';
+  const seq=loadSeq;
+  for(let deneme=0; deneme<20; deneme++){
+    if(seq!==loadSeq) return;           // tarih değişti: eski isteğin sonucu yok sayılır
+    ensureBanner().innerHTML=(deneme?'İstatistik hazırlanıyor… ('+esc(tip)+') '+Math.round(deneme*7)+' sn':'İstatistik hesaplanıyor… ('+esc(tip)+')');
+    try{
+      const sel=race._statSel||{};
+      const gr2=(sel.grup!==undefined)?sel.grup:(race.Grup||'');
+      const ms2=(sel.mesafe!==undefined)?sel.mesafe:mBand(race.Mesafe);
+      const cn2=(sel.cins!==undefined)?sel.cins:raceCins(race);
+      const r=await fetch('/api/istatistik?tip='+encodeURIComponent(tip)+'&grup='+encodeURIComponent(gr2)+'&mesafe='+encodeURIComponent(ms2)+'&cins='+encodeURIComponent(cn2)+'&n=50&sehir=-1');
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const s=await r.json();
+      if(seq!==loadSeq) return;
+      if(s.Hazirlaniyor){ await new Promise(function(z){ setTimeout(z,7000); }); continue; }
+      if(s.Hata) throw new Error(s.Hata);
+      race.Istatistik=s; OPEN_STATS[String(kodu)]=true; hideBanner(); renderKeep(); return;
+    }catch(e){
+      const m=((e&&e.message)||'hata');
+      // Statik yayında istenen dosya olmayabilir (404/503). Kademeli geri düş:
+      // 1) mesafe/cinsiyet süzmesiz (aynı kategori)  2) kategorisiz tür geneli.
+      if(/HTTP (404|503)/.test(m)){
+        const sel2=race._statSel||{};
+        const gr3=(sel2.grup!==undefined)?sel2.grup:(race.Grup||'');
+        const adaylar=[
+          { g: gr3, not: 'Bu kategori için ayrı istatistik yayında yok; tüm kategoriler gösteriliyor.' },
+          { g: '',  not: 'Bu koşu türünün ayrıntılı istatistiği yayında yok; tür geneli gösteriliyor.' }
+        ];
+        for(let ai=0; ai<adaylar.length; ai++){
+          try{
+            const a=adaylar[ai];
+            const r2=await fetch('/api/istatistik?tip='+encodeURIComponent(tip)+'&grup='+encodeURIComponent(a.g)+'&n=50&sehir=-1');
+            if(r2.ok){
+              const s2=await r2.json();
+              if(s2 && !s2.Hata && !s2.Hazirlaniyor){
+                race.Istatistik=s2; OPEN_STATS[String(kodu)]=true; hideBanner(); renderKeep();
+                ensureBanner().innerHTML='<span class="mut">'+esc(a.not)+'</span>';
+                setTimeout(function(){ try{ hideBanner(); }catch(_){} }, 5000);
+                return;
+              }
+            }
+          }catch(_){}
+        }
+        ensureBanner().innerHTML='<span class="mut">Bu koşu türü için geçmiş istatistik henüz yayınlanmadı; TJK verisi alındığında otomatik eklenecek.</span>';
+        setTimeout(function(){ try{ hideBanner(); }catch(_){} }, 6000);
+        return;
+      }
+      showError('İstatistik alınamadı ('+m+').', DATA.TarihISO); return;
+    }
+  }
+  showError('İstatistik hazırlanıyor; birkaç dakika sonra tekrar deneyin.', DATA.TarihISO);
+}
+async function analizYukle(kodu){
+  const iso = DATA.TarihISO || isoFromTR(DATA.Tarih);
+  let race=findRace(kodu);
+  if(!race) return;
+  if(String(kodu).charAt(0)==='-') race.__detay=true;   // yurt dışı: özet paneller yine açılsın
+  const seq = loadSeq;
+  ensureBanner().innerHTML='Ayrıntılı analiz yükleniyor… ('+esc(race.KosuNo)+'. koşu — jokey/geçmiş/pist/istatistik)';
+  try{
+    const r = await fetch('/api/analiz?tarih='+encodeURIComponent(DATA.Tarih)+'&kosu='+encodeURIComponent(kodu)+'&sehir='+encodeURIComponent(race.SehirId)+'&ad='+encodeURIComponent(race.Sehir||'')+'&_='+Date.now(), { cache:'no-store' });
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const res = await r.json();
+    if(seq !== loadSeq) return;          // bu süre içinde tarih değişti: sonucu at
+    Object.assign(race, res);
+    await jokeySiraDoldur(race);
+    if(seq !== loadSeq) return;
+    hideBanner();
+    renderKeep();
+  }catch(e){
+    if(seq !== loadSeq) return;
+    // Analiz dosyası yoksa (statik yayın) koşuyu eldeki veriyle göster; kırmızı hata verme
+    await jokeySiraDoldur(race);
+    const m=((e&&e.message)||'hata');
+    if(/HTTP (404|503)/.test(m) || (race.JokeySira||[]).length || race.__detay){
+      hideBanner(); renderKeep();
+    } else {
+      showError('Ayrıntılı analiz alınamadı ('+m+').', iso);
+    }
+  }
+}
+window.addEventListener('popstate', function(ev){
+  const iso = (ev.state && ev.state.tarih) ? ev.state.tarih : isoOf(new Date());
+  loadDate(iso, false);
+});
+function renderDateNav(){
+  const el = document.getElementById('datenav');
+  if(!el) return;
+  el.innerHTML = '';
+  const iso = DATA.TarihISO || isoFromTR(DATA.Tarih);
+  // İstenen gün yayında değilse (son veri gösteriliyorsa) oklar istenen günden ilerlesin.
+  const base = (istenenIso && istenenIso !== iso) ? istenenIso : iso;
+  const p = base.split('-').map(Number);
+  const mk=(txt,fn,cls)=>{ const b=document.createElement('button'); b.textContent=txt; if(cls) b.className=cls; b.onclick=fn; return b; };
+  if(!p[0] || !p[1] || !p[2]){ el.appendChild(mk(DATA.Tarih||'—',()=>{})); return; }
+  el.appendChild(mk('‹',()=>navToDate(isoOf(new Date(p[0],p[1]-1,p[2]-1)))));
+  const lbl=document.createElement('button'); lbl.className='dtlbl';
+  lbl.textContent=`${DATA.Tarih}${gunAdi(DATA.Tarih)}`; lbl.title='Tarih seç'; el.appendChild(lbl);
+  el.appendChild(mk('›',()=>navToDate(isoOf(new Date(p[0],p[1]-1,p[2]+1)))));
+  if(base!==isoOf(new Date())) el.appendChild(mk('Bugün',()=>navToDate(isoOf(new Date())),'mini'));
+  const inp=document.createElement('input'); inp.type='date'; inp.className='dthide'; inp.value=base;
+  inp.onchange=()=>navToDate(inp.value); el.appendChild(inp);
+  lbl.onclick=()=>{ try{ if(inp.showPicker) inp.showPicker(); else inp.click(); }catch(e){ inp.click(); } };
+}
+
+window.cityKaydir = function(d){
+  const e = document.getElementById('citybar'); if(!e) return;
+  try { e.scrollBy({ left: d * 170, behavior: 'smooth' }); } catch(err){ e.scrollLeft += d * 170; }
+};
+function renderCities(){
+  const el = document.getElementById('citybar'); if(!el) return; el.innerHTML='';
+  const all=document.createElement('button');
+  all.className='citybtn'+(cityIdx<0?' active':'');
+  all.textContent='Tümü';
+  all.onclick=()=>{ cityIdx=-1; render(); };
+  el.appendChild(all);
+  (currentDay().Sehirler||[]).forEach((c,i)=>{
+    const b=document.createElement('button');
+    b.className='citybtn'+(i===cityIdx?' active':'');
+    b.textContent=kisaYer(c.Ad)+(c.Yabanci?' (YD)':'');
+    b.onclick=()=>{ cityIdx=i; OPEN_BODIES={}; TUR_STATE_BOSALT(); render(); };
+    el.appendChild(b);
+  });
+  // Secili hipodromu ortala: sona tiklayinca sonrakiler gorunur kalsin
+  const act = el.querySelector('.citybtn.active');
+  if(act){
+    try { el.scrollLeft = Math.max(0, act.offsetLeft - el.clientWidth/2 + act.offsetWidth/2); } catch(e){}
+  }
+}
+
+function renderScope(){
+  const el=document.getElementById('citybar'); if(!el) return;
+  const y = new URLSearchParams(location.search).get('yabanci')==='1';
+  const iso = DATA.TarihISO || isoFromTR(DATA.Tarih);
+  // Statik yayında o gün için yurt dışı dosyası yoksa düğmeyi gösterme (yanlış gün göstermesin).
+  const gyd = window.__GYD__ || [];
+  const is8 = String(iso || '').replace(/-/g, '');
+  if (!y && gyd.length && is8 && gyd.indexOf(is8) < 0) return;
+  const b=document.createElement('button');
+  b.className='citybtn yd'+(y?' active':'');
+  b.textContent=y?'Yurt dışı kapat':'+ Yurt dışı';
+  b.onclick=()=>loadDate(iso,true,!y);
+  el.appendChild(b);
+}
+
+function renderRaceChips(){
+  const el=document.getElementById('racechips'); if(!el) return; el.innerHTML='';
+  const jump=(idx,txt)=>{ const b=document.createElement('button'); b.className='racechip'; b.textContent=txt; b.onclick=()=>{ const t=document.getElementById('r'+idx); if(t && t.style.display!=='none'){ t.scrollIntoView({behavior:'smooth',block:'start'}); const gb=t.querySelector('.race-b'); if(gb && gb.style.display==='none') toggleRace(t.id); const k=t.getAttribute('data-kosu'); if(k) otoAnaliz(k); } }; el.appendChild(b); };
+  if(cityIdx<0){
+    let gi=0;
+    (currentDay().Sehirler||[]).forEach(c=>{
+      if(!c.Kosular||!c.Kosular.length) return;
+      c.Kosular.forEach(r=>{ jump(gi++, `${c.Ad} · ${r.KosuNo}. Koşu ${r.Saat||''}`); });
+    });
+    return;
+  }
+  const c=currentCity(); if(!c) return;
+  (c.Kosular||[]).forEach((r,i)=>{ jump(i, `${r.KosuNo}. Koşu ${r.Saat||''} · ${r.Tip||''}`); });
+}
+
+const JK_CACHE={};   // (JK_TAB ile birleştirildi; anahtar sehirId|yil)
+let JK_SIRA='D1';
+let SEC_JOKEY=null;
+let JOKEY_ADLARI=[];
+
+// Jokey adi eslestirme: kosuda "M.S.ÇELİK", panelde "MEHMET SALİH ÇELİK" yaziyor.
+function jUp(s){ return String(s||'').toUpperCase().replace(/İ/g,'I').replace(/Ş/g,'S').replace(/Ğ/g,'G').replace(/Ü/g,'U').replace(/Ö/g,'O').replace(/Ç/g,'C'); }
+// Uzun hipodrom adlarini il adina indirger: "Bursa Osmangazi Hipodromu" -> "Bursa"
+function kisaYer(s){
+  const t=String(s==null?'':s).trim();
+  if(!t) return t;
+  if(/hipodrom/i.test(t)) return t.split(/\s+/)[0];
+  if(/^(Bursa|İstanbul|Izmir|İzmir|Ankara|Adana|Antalya|Kocaeli|Elazığ|Diyarbakır|Şanlıurfa|Konya|Trabzon|Bursa)\s+(Osmangazi|Veliefendi|Şirinyer|Yeşiloba|Kartepe|75\.)/i.test(t)) return t.split(/\s+/)[0];
+  return t;
+}
+function jPar(s){ return jUp(s).replace(/\(.*?\)/g,'').replace(/\./g,' ').split(/\s+/).filter(Boolean); }
+function jKey(s){
+  const p=jPar(s); if(!p.length) return '';
+  if(p.length===1) return p[0];
+  return p.slice(0,-1).map(x=>x.charAt(0)).join('')+p[p.length-1];
+}
+function jEsles(full, short){
+  const a=jPar(full), b=jPar(short);
+  if(!a.length||!b.length) return false;
+  if(a[a.length-1]!==b[b.length-1]) return false;      // soyad ayni olmali
+  const ag=a.slice(0,-1), bg=b.slice(0,-1);
+  if(bg.length>ag.length) return false;
+  for(let i=0;i<bg.length;i++){ if(!ag[i]||ag[i].indexOf(bg[i])!==0) return false; }
+  return true;
+}
+// Kisa adi (kosu listesindeki) paneldeki tam ada cevirir
+function tamAd(short){
+  const s=String(short||''), k=jKey(s);
+  const t=JOKEY_ADLARI.filter(f=>jKey(f)===k);
+  if(t.length===1) return t[0];
+  const p=JOKEY_ADLARI.filter(f=>jEsles(f,s));
+  return p.length===1 ? p[0] : s;
+}
+function kosudaVar(race, name){
+  const n=String(name||'');
+  return (race.Atlar||[]).some(h=>h.Jokey && (String(h.Jokey)===n || tamAd(h.Jokey)===n));
+}
+// At satirinda jokey adi vurgulanacak mi (secili jokey veya arama kutusu)
+function jokeyVurgu(h){
+  if(!h || !h.Jokey) return false;
+  const ad=String(h.Jokey), tam=String(tamAd(ad));
+  if(SEC_JOKEY && (ad===SEC_JOKEY || tam===SEC_JOKEY)) return true;
+  const nq=jUp(JF_ARA).replace(/[^A-Z0-9]/g,'');
+  if(nq){
+    const s=jUp(ad).replace(/[^A-Z0-9]/g,'')+' '+jUp(tam).replace(/[^A-Z0-9]/g,'');
+    return s.indexOf(nq)>=0;
+  }
+  return false;
+}
+
+// Yalnizca secili jokeyin ati mi (satir renklendirmesi icin; arama vurgusu haric)
+function jokeySecili(h){
+  if(!SEC_JOKEY || !h || !h.Jokey) return false;
+  const ad=String(h.Jokey);
+  return ad===SEC_JOKEY || String(tamAd(ad))===SEC_JOKEY;
+}
+
+// Secili jokeyin bugun kostugu kosular
+function jokeyKosulari(name){
+  const out=[];
+  if(!name) return out;
+  const n=String(name);
+  const secilen = (cityIdx>=0) ? currentCity() : null;
+  const kaynak = secilen ? [secilen] : (currentDay().Sehirler||[]);
+  kaynak.forEach(c=>{
+    (c.Kosular||[]).forEach(r=>{
+      (r.Atlar||[]).forEach(h=>{
+        if(h.Jokey && (String(h.Jokey)===n || tamAd(h.Jokey)===n)){
+          out.push({ no:r.KosuNo, at:h.At, sehir:c.Ad, id:r.KosuKodu,
+            fav:(h.AgfRank===1), agfVar:(h.AgfRank!=null || h.Agf!=null) });
+        }
+      });
+    });
+  });
+  return out;
+}
+function jokeyBar(){
+  if(!SEC_JOKEY) return '';
+  const ks=jokeyKosulari(SEC_JOKEY);
+  const ilk=ks.slice(0,3).map(x=>(x.sehir?esc(kisaYer(x.sehir))+' ':'')+x.no+'.koşu').join(' · ');
+  const ek=ks.length>3?` · +${ks.length-3}`:'';
+  // Favori = o kosuda AGF siralama 1.'si. AGF verisi yoksa "favori" iddiasinda bulunma.
+  let favTxt='';
+  if(ks.some(x=>x.agfVar)){
+    const fav=ks.filter(x=>x.fav);
+    favTxt = fav.length
+      ? ` · <b>${fav.length} favori ata biniyor</b> (${fav.map(x=>x.no+'.koşu').join(', ')})`
+      : ' · favori ata binmiyor';
+  }
+  return `<div class="jokeybar"><b>${esc(SEC_JOKEY)}</b> · bugün ${ks.length} binicilik${favTxt}${ilk?' · '+ilk+ek:''} · <a href="#" onclick="secJokey(null);return false">temizle ✕</a></div>`;
+}
+function secJokey(name, ci){
+  if(typeof ci==='number' && ci>=0 && cityIdx<0) cityIdx=ci;
+  SEC_JOKEY = (!name || SEC_JOKEY===name) ? null : name;
+  render();
+  if(SEC_JOKEY){
+    setTimeout(function(){
+      // Secili jokeyin kosularini, once secili sehrin kartlarinda ara.
+      var hits=Array.prototype.slice.call(document.querySelectorAll('.jokey-hit'));
+      var hedefSehir = null;
+      if(typeof ci==='number' && ci>=0){
+        var gun = currentDay();
+        if(gun && gun.Sehirler && gun.Sehirler[ci] && gun.Sehirler[ci].SehirId!=null){
+          hedefSehir = String(gun.Sehirler[ci].SehirId);
+        }
+      }
+      if(hedefSehir){
+        var filtre=hits.filter(function(x){ var s=x.closest('section.race'); return s && s.getAttribute('data-sehirid')===hedefSehir; });
+        if(filtre.length) hits=filtre;
+      }
+      var h=hits[0];
+      var sec=h ? h.closest('section.race') : null;
+      if(!sec) return;
+      var govde=sec.querySelector('.race-b');
+      if(govde && getComputedStyle(govde).display==='none'){
+        try{ toggleRace(sec.id); }catch(e){}
+      }
+      setTimeout(function(){
+        try{ sec.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){ sec.scrollIntoView(); }
+      }, 60);
+    }, 80);
+  }
+}
+function renderSideJockey(){
+  const el=document.getElementById('sidejockey');
+  const c=currentCity();
+  const cities = c ? [c] : (currentDay().Sehirler||[]).filter(x=>x.Kosular&&x.Kosular.length);
+  if(!cities.length){ document.getElementById('jk-title').textContent='Jokey sıralaması'; el.innerHTML='<div class="small">Şehir seçin (hipodrom bazlı sıralama için).</div>'; return; }
+  document.getElementById('jk-title').textContent = c ? `Jokey sıralaması — ${kisaYer(c.Ad)}`
+    : `Jokey sıralaması — ${cities.map(x=>kisaYer(x.Ad)).join(' · ')}`;
+  el.innerHTML='';
+  cities.forEach(city=>{
+    const key=String(city.SehirId)+'|'+DONEM;
+    const box=document.createElement('div');
+    box.style.marginBottom='10px';
+    el.appendChild(box);
+    const paint=(arr)=>{
+      arr = arr || [];
+      arr.forEach(x=>{ const a=String(x.Jokey); if(a && JOKEY_ADLARI.indexOf(a)<0) JOKEY_ADLARI.push(a); });
+      // Yalnizca bu hipodromda BUGUN binecek jokeyler
+      const kisa={};
+      (city.Kosular||[]).forEach(r=>(r.Atlar||[]).forEach(h=>{ if(h.Jokey){ const k=String(h.Jokey); kisa[k]=(kisa[k]||0)+1; } }));
+      const liste=Object.keys(kisa).map(k=>{
+        const tam=tamAd(k);
+        const st=arr.find(x=>String(x.Jokey)===tam) || arr.find(x=>String(x.Jokey)===k) || null;
+        const sj=(st&&st.Kosu!=null)?st.Kosu:null;
+        const d1=(st&&st.D1!=null&&(!sj||st.D1<=sj))?st.D1:null;
+        const p1=(st&&st.P1!=null&&st.P1<=100)?st.P1:null;
+        return { kisa:k, tam:tam, kosu:kisa[k], D1:d1, P1:p1, sezon:sj };
+      });
+      if(!liste.length){ box.innerHTML=`<div class="small">${esc(kisaYer(city.Ad))}: bugün jokey bilgisi yok.</div>`; return; }
+      const pctOf=(j)=>{
+        if(j.P1!=null && j.P1<=100) return j.P1;
+        if(j.D1!=null && j.sezon && j.D1<=j.sezon) return Math.round(1000*j.D1/j.sezon)/10;
+        return null;
+      };
+      liste.sort((a,b)=>{
+        if(JK_SIRA==='PCT'){
+          const ap=pctOf(a), bp=pctOf(b);
+          const A=(ap==null?-1:ap), B=(bp==null?-1:bp);
+          if(B!==A) return B-A;
+        } else {
+          const A=(a.D1==null?-1:a.D1), B=(b.D1==null?-1:b.D1);
+          if(B!==A) return B-A;
+        }
+        return a.tam.localeCompare(b.tam,'tr');
+      });
+      const sbtn=(k,l)=>`<span data-s="${k}" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${JK_SIRA===k?'background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700':''}">${l}</span>`;
+      const ci=(currentDay().Sehirler||[]).indexOf(city);
+      // Bu hipodromda TJK jokey istatistigi yoksa (yurt disi) 15 satir "—" yerine tek not
+      if(!arr.length){
+        box.innerHTML=`<div class="small" style="margin:4px 0;color:var(--ink)"><b>${esc(kisaYer(city.Ad))}</b> · bugün ${Object.keys(kisa).length} jokey biniyor</div>
+          <div class="small">Bu hipodrom için TJK jokey istatistiği yayınlanmıyor.</div>`;
+        return;
+      }
+      let h=`<div class="small" style="margin:4px 0 2px;color:var(--ink)"><b>${esc(kisaYer(city.Ad))}</b> · bugün binen jokeyler</div>`;
+      h+=`<div style="display:flex;gap:6px;align-items:center;margin:2px 0 6px">${sbtn('D1','1. sayısı')}${sbtn('PCT','galibiyet %')}</div>`;
+      liste.forEach((j,i)=>{
+        const sel=(SEC_JOKEY===j.tam);
+        const yuz=(j.P1!=null)?(' · %'+j.P1):'';
+        const sezon=(j.sezon!=null)?(' · sezon '+j.sezon+' koşu'):'';
+        h+=`<div class="rank${sel?' selj':''}" data-j="${esc(j.tam)}" data-ci="${ci}"><span><b>${i+1}.</b> ${esc(j.tam)} <span class="small">bugün ${j.kosu} biniş${sezon}</span></span><span><b>${j.D1==null?'—':j.D1}</b> <span class="small">1.${yuz}</span></span></div>`;
+      });
+      h+=`<div class="small">${JK_SIRA==='PCT'?'galibiyet yüzdesine':'birincilik sayısına'} göre · yalnızca bugün binen jokeyler</div>`;
+      box.innerHTML=h;
+      box.querySelectorAll('[data-s]').forEach(x=>{ x.onclick=function(){ JK_SIRA=x.getAttribute('data-s'); renderSideJockey(); }; });
+      box.querySelectorAll('[data-j]').forEach(x=>{ x.onclick=function(){ secJokey(x.getAttribute('data-j'), parseInt(x.getAttribute('data-ci'),10)); }; });
+    };
+    if(JK_CACHE[key]){ paint(JK_CACHE[key]); return; }
+    box.innerHTML=`<div class="small">${esc(kisaYer(city.Ad))} jokey tablosu yükleniyor…</div>`;
+    fetch('/api/jokeyler?sehir='+encodeURIComponent(city.SehirId)+'&yil='+encodeURIComponent(DONEM)+'&_='+Date.now(), { cache:'no-store' })
+      .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(d=>{ JK_CACHE[key]=d.Jokeyler||[]; JK_TAB[key]=JK_CACHE[key]; paint(JK_CACHE[key]); })
+      .catch(()=>{ box.innerHTML=`<div class="small">${esc(kisaYer(city.Ad))}: jokey tablosu alınamadı. <a href="#" onclick="renderSideJockey();return false">Tekrar dene</a></div>`; });
+  });
+}
+
+function surfaceBadge(race, atId){
+  // Bu koşunun pisti her zaman programdan gelir; hızlı veride Yuzey boş olabilir.
+  const p = race.Pist || '';
+  if (p) {
+    const cls = p === 'Çim' ? 'cim' : (p === 'Kum' ? 'kum' : (p === 'Sentetik' ? 'snt' : ''));
+    return `<span class="chip pist ${cls}" title="Bu koşunun pisti">${esc(p)}</span>`;
+  }
+  const v = race.Yuzey && race.Yuzey[atId];
+  const k = v ? v.Karar : 'YOK';
+  return `<span class="badge ${VCLS[k]||'b-yok'}">${VLABEL[k]||'—'}</span>`;
+}
+function jockeyWinsOf(race, jid){
+  const a = (race.JokeySira||[]).find(x=>String(x.JokeyId)===String(jid));
+  return a ? a.Birincilik : null;
+}
+function jockeyInfoOf(race, jid){
+  return (race.JokeySira||[]).find(x=>String(x.JokeyId)===String(jid)) || null;
+}
+// Hipodromun TJK jokey tablosu: bellege alinir, her kosuda tekrar istenmez.
+const JK_TAB={}, JK_DENENDI={};
+async function jokeyTablo(sehirId){
+  const k=String(sehirId)+'|'+DONEM;
+  if(JK_TAB[k]) return JK_TAB[k];
+  if(JK_CACHE[k]){ JK_TAB[k]=JK_CACHE[k]; return JK_TAB[k]; }
+  // Ağ anlık hatasında o şehri oturum boyu etkisiz bırakma: 60 sn sonra tekrar dene.
+  const dn=JK_DENENDI[k];
+  if(dn && Date.now()-dn<60000) return [];
+  JK_DENENDI[k]=Date.now();
+  try{
+    const r=await fetch('/api/jokeyler?sehir='+encodeURIComponent(sehirId)+'&yil='+encodeURIComponent(DONEM)+'&_='+Date.now(), { cache:'no-store' });
+    if(!r.ok) return [];
+    const d=await r.json(); JK_TAB[k]=d.Jokeyler||[]; JK_CACHE[k]=JK_TAB[k];
+    delete JK_DENENDI[k];
+    return JK_TAB[k];
+  }catch(e){ return []; }
+}
+function jokeySatirlari(race, tab){
+  const seen={}, arr=[];
+  (race.Atlar||[]).forEach(h=>{
+    const jid=String(h.JokeyId||'');
+    if(!jid || jid==='0' || seen[jid]) return; seen[jid]=1;
+    const t=tab.find(x=>String(x.JokeyId)===jid) || tab.find(x=>jEsles(x.Jokey, h.Jokey));
+    arr.push({ Jokey:h.Jokey, JokeyTam:h.JokeyTam, JokeyId:h.JokeyId, At:h.At,
+      Birincilik:t?t.D1:null, Kosu:t?t.Kosu:null, Galibiyet:t?t.P1:null, Ilk5:t?t.Ilk5:null });
+  });
+  arr.sort((a,b)=>{ const A=(a.Birincilik==null?-1:a.Birincilik), B=(b.Birincilik==null?-1:b.Birincilik); return B-A; });
+  return arr;
+}
+// Gun verisi hizli modda jokey siralamsi icermez; tum kosular icin bir kez doldur.
+let JK_DOLDUR=false;
+async function tumJokeyleriDoldur(){
+  if(JK_DOLDUR) return;
+  JK_DOLDUR=true;
+  let degisti=false;
+  try{
+    const gun=currentDay()||{};
+    const iller=(gun.Sehirler||[]).filter(c=>(c.Kosular||[]).some(r=>!(r.JokeySira||[]).length && String(r.KosuKodu||'').charAt(0)!=='-'));
+    let sira=0;
+    const isci=async()=>{
+      while(sira<iller.length){
+        const c=iller[sira++];
+        try{
+          const tab=await jokeyTablo(c.SehirId);
+          if(!tab.length) continue;
+          (c.Kosular||[]).forEach(r=>{
+            if((r.JokeySira||[]).length) return;
+            if(String(r.KosuKodu||'').charAt(0)==='-') { r.JokeySira=[]; return; }
+            r.JokeySira=jokeySatirlari(r,tab);
+            degisti=true;
+          });
+        }catch(e){}
+      }
+    };
+    await Promise.all([isci(),isci(),isci()]);
+  }finally{
+    JK_DOLDUR=false;
+    if(degisti) try{ yerindeJokeyPanelleri(); }catch(e){}
+  }
+}
+// Sayfayi bastan cizmeden (kaydirma konumu bozulmasin) dolu jokey panellerini
+// var olan kosu kartlarinin icine yerinde ekle.
+function yerindeJokeyPanelleri(){
+  const secs=document.querySelectorAll('#app section.race');
+  const list=[];
+  if(cityIdx<0){
+    (currentDay().Sehirler||[]).forEach(c=>{ if(!c.Kosular||!c.Kosular.length) return; c.Kosular.forEach(r=>list.push(r)); });
+  }else{
+    const c=currentCity(); if(c) (c.Kosular||[]).forEach(r=>list.push(r));
+  }
+  if(secs.length!==list.length) return;
+  list.forEach((r,i)=>{
+    if(!(r.JokeySira||[]).length) return;
+    const sec=secs[i];
+    if(sec.querySelector('.panels')) return;
+    const b=sec.querySelector('.btn-stats'); if(!b) return;
+    const html=panelJockey(r); if(!html) return;
+    const d=document.createElement('div'); d.className='panels'; d.innerHTML=html;
+    b.parentNode.insertBefore(d,b);
+  });
+}
+// Analizde JokeySira bos geldiyse (hizli gun verisi) hipodromun TJK jokey tablosundan doldur.
+async function jokeySiraDoldur(race){
+  if(!race || (race.JokeySira||[]).length) return;
+  if(String(race.KosuKodu||'').charAt(0)==='-') return;
+  if(!race.SehirId) return;
+  const tab=await jokeyTablo(race.SehirId);
+  if(!tab.length) return;
+  race.JokeySira=jokeySatirlari(race,tab);
+}
+
+function zeminBadge(race, atId){
+  /* Adin yanindaki yeni sutun: bu zemin + mesafenin +-100 m'sinde birincilik sayisi */
+  const x = race.MesafeKayit && race.MesafeKayit[atId];
+  if(!x || !x.Zemin || x.ZKosu==null) return '';
+  const z = x.Zemin==='Kum'?'kum':(x.Zemin==='Çim'?'çim':(x.Zemin==='Sentetik'?'sent':''));
+  if(!z) return '';
+  const baslik = x.Zemin+' zeminde ±100 m: '+x.ZKosu+' kosu, '+x.ZBirinci+' birincilik';
+  if(x.ZKosu>0) return ` <span class="zkarne ${x.ZBirinci>0?'ok':'mut'}" title="${esc(baslik)}">${z} <b>${x.ZBirinci}</b>/${x.ZKosu}</span>`;
+  return ` <span class="zkarne small" title="${esc(baslik)}">${z} —</span>`;
+}
+function mesafeBadge(race, atId){
+  const x = race.MesafeKayit && race.MesafeKayit[atId];
+  if(!x || !x.Mesafe) return '—';
+  /* Bu mesafedeki en son koşu: derece + bu şehirde mi (yeşil/kırmızı) + pist kısaltması */
+  if(x.SonDerece){
+    let t = String(x.SonDerece||'').trim();
+    const mm = t.match(/\d+[.:]\d{2}[.:]\d{2}/); if(mm) t = mm[0];
+    const pist = x.SonPist==='Kum'?'kum':(x.SonPist==='Sentetik'?'snt':(x.SonPist==='Çim'?'çm':''));
+    const same = !!x.AyniSehir;
+    /* Koşunun yapıldığı il: ilk üç harf (ANK, BUR, İST...); bu ilse yeşil, değilse sarı. */
+    const ilk = String(x.SonSehir||'').trim().split(/\s+/)[0];
+    let kod = '';
+    try { kod = ilk ? ilk.slice(0,3).toLocaleUpperCase('tr') : ''; } catch(e){ kod = ilk ? ilk.slice(0,3).toUpperCase() : ''; }
+    const yer = kod
+      ? `<span class="mcity ${same?'ok':'bad'}" title="${same?'Bu ilde':'Başka ilde'}${x.SonSehir?': '+esc(x.SonSehir):''}">${esc(kod)}</span>`
+      : `<span class="mdot ${same?'ok':'bad'}" title="${same?'Bu ilde':'Başka ilde'}"></span>`;
+    const title = 'Bu mesafedeki son koşu'+(x.SonTarih?' ('+x.SonTarih+')':'')+': '+t+(x.SonSira!=null?' · '+x.SonSira+'.':'')+
+      (x.SonSehir?' · '+x.SonSehir:'')+(same?' (bu il)':' (başka il)')+
+      ' · '+x.Kosu+' koşu / '+x.Birinci+' birinci';
+    const kazan = (x.Birinci>0) ? ` <span class="ok" title="Bu mesafede ${x.Birinci} birincilik"><b>${x.Birinci}</b>/${x.Kosu}</span>` : '';
+    return `<span class="mtime" title="${esc(title)}">${esc(t)}</span> ${yer}${pist?' <span class="mtrk">'+pist+'</span>':''}${kazan}`;
+  }
+  if(x.Kosu>0) return `<span class="${x.Birinci>0?'ok':'mut'}"><b>${x.Kosu}</b>/${x.Birinci}</span>`;
+  if(x.YakinKosu>0) return `<span class="${x.YakinBirinci>0?'ok':'small'}">≈${x.YakinMesafe} · <b>${x.YakinBirinci}</b>/${x.YakinKosu}</span>`;
+  if(x.IlkKez) return `<span class="badge b-yok">ilk</span>`;
+  return '—';
+}
+function panelMesafe(race){
+  const m = race.MesafeKayit;
+  if(!m) return '';
+  let liste=[], anlamli=false;
+  (race.Atlar||[]).forEach(h=>{
+    const x=m[h.AtId]; if(!x) return;
+    // Tam mesafe birinciligi varsa o; yoksa ±100 m (yakin) birinciligi.
+    const tam = (x.Kosu>0 && x.Birinci>0);
+    const b = (x.Kosu>0) ? (x.Birinci||0) : (x.YakinKosu>0 ? (x.YakinBirinci||0) : 0);
+    const k = (x.Kosu>0) ? x.Kosu : (x.YakinKosu>0 ? x.YakinKosu : 0);
+    let txt;
+    if(x.Kosu>0){ txt=`${x.Mesafe} m · ${x.Birinci} birinci / ${x.Kosu} koşu`; anlamli=true; }
+    else if(x.YakinKosu>0){ txt=`${x.Mesafe} m'de koşu yok · en yakın ${x.YakinMesafe} m · ${x.YakinBirinci} birinci / ${x.YakinKosu} koşu (±100 m)`; anlamli=true; }
+    else if(x.IlkKez){ txt=`${x.Mesafe} m (ve ±100 m) ilk kez`; anlamli=true; }
+    else txt='mesafe geçmişi yok';
+    if(x.Zemin && x.ZKosu!=null) txt += ` · ${x.Zemin} ±100 m: ${x.ZBirinci} birinci / ${x.ZKosu} koşu`;
+    liste.push({At:h.At, txt:txt, b:b, k:k, tam:tam, gecmis:(x.Gecmis||0)});
+  });
+  if(!liste.length) return '';
+  if(!anlamli && !race.__detay) return '';
+  // Once bu mesafede birinciligi olanlar; birincilik sayisina gore.
+  liste.sort((a,b)=> (b.b-a.b) || (b.k-a.k) || String(a.At).localeCompare(String(b.At),'tr'));
+  let rows='';
+  liste.forEach(x=>{
+    const sayi = x.b>0
+      ? `<span class="ok"><b>${x.b}</b> bir. / ${x.k} koşu${x.tam?'':' (±100 m)'}</span>`
+      : `<span class="small">${x.k>0?(x.k+' koşu'):(x.gecmis+' koşu')}</span>`;
+    rows+=`<div class="rank"><span>${esc(x.At)}<div class="small">${esc(x.txt)}</div></span><span>${sayi}</span></div>`;
+  });
+  return `<div class="panel pmes"><h4>Mesafe karnesi — ${race.Mesafe} m</h4>${rows}
+    <div class="note">Bu mesafede (veya ±100 m yakın mesafede) birinciliği olanlar yeşil ve üstte. Koşu/birinci = geçmiş; "≈" en yakın (±100 m) mesafe.</div></div>`;
+}
+function gnyKisa(h){
+  if(!h || h.Gny==null || String(h.Gny).trim()==='') return '';
+  const n=Number(h.Gny);
+  return '<span class="mut">('+(Number.isFinite(n)?n.toFixed(2).replace('.',','):esc(h.Gny))+')</span>';
+}
+function gunSonucCiz(zorla){
+  const p=document.getElementById('gunSonucPanel'); if(!p) return;
+  if(!zorla){
+    p.hidden=!p.hidden;
+    if(p.hidden) return;
+    try{ p.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){ p.scrollIntoView(); }
+  }
+  const d=currentDay()||{};
+  let h='';
+  (d.Sehirler||[]).forEach((c,ci)=>{
+    // Günün sonuçları her zaman TÜM hipodromları gösterir; seçili şehir
+    // filtresi yalnız ana listeye uygulanır.
+    const kos=cityKos(c);
+    let sat='';
+    kos.forEach(r=>{
+      const fin=(r.Atlar||[]).filter(x=>x.Sonuc!=null && /^\d+$/.test(String(x.Sonuc).trim()))
+        .sort((a,b)=>parseInt(a.Sonuc,10)-parseInt(b.Sonuc,10)).slice(0,4);
+      if(!fin.length) return;
+      sat += `<div class="grow"><b>${esc(r.KosuNo)}. Koşu</b> <span class="mut">${esc(r.Saat||'')}</span>`+
+        `<div class="gat">`+fin.map((x,i)=>{
+          const win=i===0;
+          return `<span class="gres${win?' win':''}"><b>${i+1}.</b> <span class="gad">${esc(x.At)}</span> <span class="gjk">${esc(x.Jokey||'')}</span> ${gnyKisa(x)}</span>`;
+        }).join('')+`</div></div>`;
+    });
+    if(!sat) return;
+    h+=`<h3>${esc(kisaYer(c.Ad))}</h3>`+sat;
+    const g=c.Ganyanlar||{};
+    if(g.Altili||g.Uclu||g.Yedili){
+      h+=`<div class="galt">`+
+        (g.Altili?`6'lı Ganyan: <b>${esc(g.Altili)} ₺</b>`:'')+
+        (g.Uclu?` · 3'lü: <b>${esc(g.Uclu)} ₺</b>`:'')+
+        (g.Yedili?` · 7'li: <b>${esc(g.Yedili)} ₺</b>`:'')+`</div>`;
+    }
+  });
+  p.innerHTML = h
+    ? `<div class="ghdr"><span>Günün sonuçları — ${esc(d.Tarih||'')}</span><button onclick="gunSonucCiz()" style="background:none;border:0;color:inherit;cursor:pointer;font-size:16px" title="Kapat">✕</button></div>`+h
+    : `<div class="ghdr"><span>Günün sonuçları — ${esc(d.Tarih||'')}</span><button onclick="gunSonucCiz()" style="background:none;border:0;color:inherit;cursor:pointer;font-size:16px">✕</button></div><div class="small mut" style="padding:8px 0">Bu tarihte biten koşu sonucu yok.</div>`;
+}
+function cityKos(c){ return (c && c.Kosular) ? c.Kosular : []; }
+function horseTable(race){
+  let rows='';
+  const hasSonuc = (race.Atlar||[]).some(h=>h.Sonuc!=null);
+  const hasGny = (race.Atlar||[]).some(h=>h.Gny!=null && String(h.Gny).trim()!=='');
+  const gnyTxt = h => {
+    if(h.Gny==null || String(h.Gny).trim()==='') return '—';
+    const n = Number(h.Gny);
+    return Number.isFinite(n) ? n.toFixed(2).replace('.',',') : esc(h.Gny);
+  };
+  (race.Atlar||[]).forEach(h=>{
+    const agf = h.AgfRank!=null ? ('#'+esc(h.AgfRank)) : (h.AgfPct!=null? ('%'+esc(h.AgfPct)) : '—');
+    const ji = jockeyInfoOf(race, h.JokeyId);
+    const w = ji ? ji.Birincilik : null;
+    const yz = (ji && ji.Galibiyet!=null) ? ` · %${ji.Galibiyet}` : '';
+    const jic = `${esc(h.Jokey)}${w!=null?` <span class="small">(${w}${yz})</span>`:''}`;
+    const jtxt = jokeyVurgu(h) ? `<span class="jokey-hit">${jic}</span>` : jic;
+    const orijin = [h.Baba,h.Anne].filter(Boolean).join(' – ');
+    const hh = (race.IkiliGecme && race.IkiliGecme.Liste)
+      ? race.IkiliGecme.Liste.find(x=>String(x.AtId)===String(h.AtId)) : null;
+    const hhTxt = (hh && Array.isArray(hh.Gectikleri) && Array.isArray(hh.Karsilasmadiklari))
+      ? ` <span class="rak-mini" title="Daha önce geçtiği / hiç karşılaşmadığı rakip sayısı"><span class="ok">${hh.Gectikleri.length} geçti</span> · ${hh.Karsilasmadiklari.length} hiç</span>`
+      : '';
+    rows += `<tr${jokeySecili(h)?' class="jokey-row"':''}>
+      <td class="num">${esc(h.Sira)}</td>
+      <td class="name"><span class="at-ad">${esc(h.At)}</span>${zeminBadge(race,h.AtId)}${(typeof soyRozet==='function')?soyRozet(h,race):''}${hhTxt}<div class="at-mini" onclick="this.classList.toggle('acik')" title="Dokun: mesafe ve orijin">M: ${mesafeBadge(race,h.AtId)} · ${esc(orijin)||'—'}</div></td>
+      <td>${jtxt}</td>
+      <td class="num hide-s">${esc(h.Yas)}</td>
+      <td class="num">${esc(h.KiloText)}</td>
+      <td class="num">${h.HP!=null?esc(h.HP):'—'}</td>
+      <td class="num hide-s">${esc(h.St)}</td>
+      <td class="num">${agf}</td>
+      ${hasGny?`<td class="num" title="Ganyan (sonuç)">${gnyTxt(h)}</td>`:''}
+      ${hasSonuc?`<td class="num">${h.Sonuc!=null?esc(h.Sonuc):'—'}</td>`:''}
+      <td class="hide-s" title="Bu mesafede koşu/birinci (≈ en yakın mesafe)">${mesafeBadge(race,h.AtId)}</td>
+      <td class="orj" title="${esc(orijin)}">${esc(orijin)}</td>
+      <td>${esc(h.Form)}</td>
+      <td>${esc(h.Derece)}</td>
+      <td>${surfaceBadge(race,h.AtId)}</td>
+    </tr>`;
+  });
+  return `<div style="overflow:auto"><table>
+    <thead><tr>
+      <th class="num">No</th><th>At</th><th>Jokey (dönem)</th><th class="num hide-s">Yaş</th>
+      <th class="num">Kilo</th><th class="num">HP</th><th class="num hide-s">St</th><th class="num">AGF</th>
+      ${hasGny?'<th class="num" title="Ganyan (sonuç)">Gny</th>':''}
+      ${hasSonuc?'<th class="num">Sonuç</th>':''}
+      <th class="hide-s">Mesafe</th><th>Orijin</th><th>Form</th><th>Derece</th><th>Pist</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function panelSelection(race){
+  const S=race.Secim; if(!S||!S.Liste||!S.Liste.length) return '';
+  const etiket={Form:'F',Pist:'P',Mesafe:'M',TipHP:'HP',Jokey:'J',Idman:'İ',Ikili:'2'};
+  let onc='';
+  (S.Onculer||[]).forEach((x,i)=>{
+    onc+=`<div class="rank"><span><b>${i+1}.</b> ${esc(x.At)} <span class="small">${esc(x.Rol||'')}</span></span><span><b>${x.Puan}</b> <span class="small">puan</span></span></div>`;
+  });
+  let rows='';
+  (S.Liste||[]).forEach(x=>{
+    const sig=x.Sinyaller||{};
+    const chips=Object.keys(etiket).filter(k=>sig[k]!=null).map(k=>etiket[k]+'<b>'+sig[k]+'</b>').join(' ');
+    const not=(x.Notlar&&x.Notlar.length)?`<div class="small mut">${esc(x.Notlar.join(' · '))}</div>`:'';
+    const agf=(x.Agf!=null&&x.Agf!==''&&x.Agf!==0)?`<span class="small">AGF${esc(x.Agf)}</span> `:'';
+    rows+=`<div class="rank"><span>${agf}${esc(x.At)}${not}</span><span><b>${x.Puan}</b><div class="small">${chips}</div></span></div>`;
+  });
+  const fk=S.FavoriKiyasi?`<div class="small">${esc(S.FavoriKiyasi)}</div>`:'';
+  return `<div class="panel"><h4>Seçim (sinyal özeti)</h4>${onc}${fk}${rows}
+    <div class="note">Ağırlıklar: ${esc(S.Agirliklar||'')}. Hedef: 1. seçim favori adayı, 2-3 plase. F=form, P=pist, M=mesafe, HP=tip/handikap, J=bu ilde jokey, İ=idman, 2=ikili geçme. Yatırım tavsiyesi değildir.</div></div>`;
+}
+let JK_RACE_SIRA={};   // kosu kodu -> 'D1' (birincilik sayisi) | 'PCT' (galibiyet %)
+function jokeyOran(j){
+  return (j.Galibiyet!=null)?j.Galibiyet:((j.Birincilik!=null&&j.Kosu>0)?Math.round(100*j.Birincilik/j.Kosu):null);
+}
+function jkPanelSirala(kosu, mod){
+  try{
+    JK_RACE_SIRA[String(kosu)]=mod;
+    let bul=null;
+    (currentDay().Sehirler||[]).forEach(c=>(c.Kosular||[]).forEach(r=>{ if(String(r.KosuKodu)===String(kosu)) bul=r; }));
+    if(!bul) return;
+    const res=document.getElementById('jkpan-'+String(kosu));
+    if(!res) return;
+    const tmp=document.createElement('div'); tmp.innerHTML=panelJockey(bul);
+    if(tmp.firstElementChild) res.outerHTML=tmp.firstElementChild.outerHTML;
+  }catch(e){}
+}
+function panelJockey(race){
+  const arr=(race.JokeySira||[]).slice();
+  const yd=String(race.KosuKodu||'').charAt(0)==='-' || !!race.Yabanci;
+  // Panel verisi yokken KAYBOLMASIN; kullanici "kaldirildi" sanmasin (19.12).
+  if(!arr.length && !race.__detay) return `<div class="panel"><h4>Jokey başarısı</h4><div class="small">${yd?'Yurt dışı koşu — TJK bu hipodrom için jokey istatistiği yayınlamıyor.':'Veri henüz yok — TJK yoğun olabilir. Veriler gelince kendiliğinden dolar.'}</div></div>`;
+  if(!arr.length) return `<div class="panel"><h4>Jokey başarısı</h4><div class="small">${yd?'Yurt dışı koşu — TJK bu hipodrom için jokey istatistiği yayınlamıyor.':'Veri yok (TJK jokey tablosu alınamadı).'}</div></div>`;
+  const mod=JK_RACE_SIRA[String(race.KosuKodu)]||'D1';
+  arr.sort((a,b)=>{
+    if(mod==='PCT'){
+      const A=(jokeyOran(a)==null?-1:jokeyOran(a)), B=(jokeyOran(b)==null?-1:jokeyOran(b));
+      if(B!==A) return B-A;
+    } else {
+      const A=(a.Birincilik==null?-1:a.Birincilik), B=(b.Birincilik==null?-1:b.Birincilik);
+      if(B!==A) return B-A;
+    }
+    return String(a.Jokey||'').localeCompare(String(b.Jokey||''),'tr');
+  });
+  const kk=esc(race.KosuKodu);
+  const sbtn=(k,l)=>`<span class="jk-sirala" onclick="jkPanelSirala('${kk}','${k}')" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${mod===k?'background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700':''}">${l}</span>`;
+  const btnlar=`<div style="display:flex;gap:6px;align-items:center;margin:2px 0 7px">${sbtn('D1','1. sayısı')}${sbtn('PCT','galibiyet %')}</div>`;
+  let rows='';
+  arr.forEach((j,i)=>{
+    const kosu=(j.Kosu!=null)?`${j.Kosu} koşu`:'';
+    const oran=jokeyOran(j);
+    const yuz=(oran!=null)?`%${oran} galibiyet`:(j.Ilk5!=null?`%${j.Ilk5} ilk5`:'');
+    const alt=[kosu,yuz].filter(Boolean).join(' · ');
+    const sag=`<b>${j.Birincilik==null?'—':j.Birincilik}</b> <span class="small">bir.${oran!=null?' · %'+oran:' yok'}</span>`;
+    rows+=`<div class="rank"><span><b>${i+1}.</b> ${esc(j.Jokey)} <span class="small">(${esc(j.At)})</span>${alt?`<div class="small">${alt}</div>`:''}</span><span>${sag}</span></div>`;
+  });
+  return `<div class="panel" id="jkpan-${kk}"><h4>Jokey başarısı — ${DONEM}, bu hipodrom</h4>${btnlar}${rows}<div class="note">Koşu/galibiyet = jokeyin bu hipodromdaki sezon toplamı (TJK); % = birincilik yüzdesi. “1. sayısı” / “galibiyet %” ile sırala.</div></div>`;
+}
+function panelH2H(race){
+  const h=race.IkiliGecme;
+  if(!h||!h.Liste||!h.Liste.length) return `<div class="panel"><h4>Rakip geçmişi</h4><div class="small">Veri yok</div></div>`;
+  const numList=arr=>(arr||[]).map(r=>`<b title="${esc(r.At||'')}">${r.Sira!=null?esc(r.Sira):'?'}</b>`).join(', ');
+  let rows='';
+  h.Liste.forEach((x,i)=>{
+    const g=x.Gectikleri||[], gc=x.Gecildikleri||[], k=x.Karsilasmadiklari||[], b=x.Berabere||[], bl=x.Bilinmeyen||[];
+    let det='';
+    if(g.length) det+=`<div class="small"><span class="ok">Geçtiği (${g.length}):</span> ${numList(g)}</div>`;
+    if(gc.length) det+=`<div class="small"><span class="no">Geçildiği (${gc.length}):</span> ${numList(gc)}</div>`;
+    if(k.length) det+=`<div class="small mut">Hiç karşılaşmadığı (${k.length}): ${numList(k)}</div>`;
+    if(b.length) det+=`<div class="small mut">Eşit biten (${b.length}): ${numList(b)}</div>`;
+    if(bl.length) det+=`<div class="small mut">Geçmişi okunamadı (${bl.length}): ${numList(bl)}</div>`;
+    const no=(x.Sira!=null&&x.Sira!=='')?`<b>${esc(x.Sira)}</b> `:'';
+    rows+=`<div class="rank"><span>${no}${esc(x.At)}${det}</span><span><span class="ok">+${x.Gecme}</span> / <span class="no">-${x.Gecilme}</span> <span class="small">(${x.Ortak} rakip)</span></span></div>`;
+  });
+  const best=h.EnCokGecen?`<div class="note star">★ En çok geçen: <b>${esc(h.EnCokGecen)}</b></div>`:`<div class="note">Ortak koşu az.</div>`;
+  const zengin=h.Liste.some(x=>Array.isArray(x.Gectikleri)||Array.isArray(x.Karsilasmadiklari));
+  const note=zengin
+    ? `Numaralar başlangıç numarasıdır (üzerine gelince at adı). "Geçtiği" = bu atın daha önce önde bitirdiği rakipler; "Hiç karşılaşmadığı" = ortak koşusu olmayanlar. + / - = kaç rakibi geçtiği / kaç rakibe geçildiği; (N rakip) = daha önce karşılaştığı farklı at sayısı.`
+    : `Bu kayıt eski biçimde: rakip listesi yok. + / - koşu bazında olabilir; "Ayrıntılı analizi yenile" ile güncelle.`;
+  return `<div class="panel"><h4>Rakip geçmişi — at at ayrım</h4>${rows}${best}
+    <div class="note">${note}</div></div>`;
+}
+function panelOrigin(race){
+  let rows='';
+  (race.Atlar||[]).forEach(h=>{
+    const s=race.Yuzey&&race.Yuzey[h.AtId];
+    const v=s?s.Karar:'YOK';
+    const orijin=[h.Baba,h.Anne].filter(Boolean).join(' – ')||'—';
+    const kb = h.KisrakBaba?` <span class="small">/ KB: ${esc(h.KisrakBaba)}</span>`:'';
+    let cnt='';
+    if(s){
+      const bugun = race.Pist;
+      const kum = `Kum: <b>${s.KumKosu||0}</b> koşu · <b>${s.KumBirinci||0}</b> birinci · ${s.KumIlkUc||0} ilk-3`;
+      const cim = `Çim: <b>${s.CimKosu||0}</b> koşu · <b>${s.CimBirinci||0}</b> birinci · ${s.CimIlkUc||0} ilk-3`;
+      const sent = `Sentetik: <b>${s.SentKosu||0}</b> koşu · <b>${s.SentBirinci||0}</b> birinci · ${s.SentIlkUc||0} ilk-3`;
+      if(bugun==='Kum') cnt = `${kum} <span class="small">← bugün kum</span><br>${cim}<br>${sent}`;
+      else if(bugun==='Çim') cnt = `${cim} <span class="small">← bugün çim</span><br>${kum}<br>${sent}`;
+      else if(bugun==='Sentetik') cnt = `${sent} <span class="small">← bugün sentetik</span><br>${kum}<br>${cim}`;
+      else cnt = `${kum}<br>${cim}<br>${sent}`;
+    }
+    const bk = race.BabaKarnesi && race.BabaKarnesi[h.AtId];
+    let baba='';
+    if(bk){
+      const par=[];
+      if(bk.KumPct!=null) par.push('kum %'+bk.KumPct);
+      if(bk.CimPct!=null) par.push('çim %'+bk.CimPct);
+      if(bk.BandPct!=null) par.push(bk.Band+': %'+bk.BandPct);
+      if(par.length) baba=`<div class="small">Baba karnesi (${esc(bk.Baba)}): ${par.join(' · ')} <span class="mut">(${bk.Kosu} koşu, ${bk.At} at)</span></div>`;
+    }
+    rows+=`<div class="rank"><span>${esc(h.At)}${(typeof soyRozet==='function')?soyRozet(h,race):''}<div class="small">${esc(orijin)}${kb}</div><div class="small">${cnt}</div>${baba}</span><span class="badge ${VCLS[v]||'b-yok'}">${VLABEL[v]||'—'}</span></div>`;
+  });
+  if(!rows) return '';
+  return `<div class="panel"><h4>Kum/Çim karnesi & orijin</h4>${rows}
+    <div class="note">Atın geçmiş koşuları: pist başına koşu, birincilik ve ilk-3 sayısı; bugünkü pist işaretli. "Kumcu/Çimci" yorumu bu sayılara göre. Baba karnesi yalnızca atın kendi geçmişi zayıfsa ve en az 30 koşu/3 at örnek varsa gösterilir.</div></div>`;
+}
+function panelForm(race){
+  const arr=(race.Form||[]).filter(x=>x.Puan!=null).sort((a,b)=>b.Puan-a.Puan);
+  if(!arr.length) return `<div class="panel"><h4>Form (son 6 yarış)</h4><div class="small">Veri yok</div></div>`;
+  let rows=''; arr.slice(0,6).forEach(x=>{ rows+=`<div class="rank"><span>${esc(x.At)}</span><span><b>${x.Puan}</b> <span class="small">puan · ort ${x.Ort}</span></span></div>`; });
+  return `<div class="panel"><h4>Form (son 6 yarış)</h4>${rows}</div>`;
+}
+function panelConsensus(race){
+  const arr=(race.Konsensus||[]).slice(0,5);
+  if(!arr.length) return '<div class="panel"><h4>Öne çıkanlar (konsensüs)</h4><div class="small">Veri henüz yok — TJK yoğun olabilir; gelince kendiliğinden görünür.</div></div>';
+  let rows=''; arr.forEach((x,i)=>{ const comp=Object.entries(x.Bilesenler||{}).map(([k,v])=>`${k}:${Math.round(v)}`).join(' · '); rows+=`<div class="rank"><span><b>${i+1}.</b> ${esc(x.At)}</span><span><b>${x.Puan}</b> <span class="small">${esc(comp)}</span></span></div>`; });
+  return `<div class="panel"><h4>Öne çıkanlar (konsensüs)</h4>${rows}<div class="note">HP + Form + Pist + Jokey + İkili geçme. Yatırım tavsiyesi değildir.</div></div>`;
+}
+function panelCombo(race){
+  const arr=(race.JokeyAt||[]).filter(x=>x.Biliniyor!==false);
+  if(!arr.length) return '<div class="panel"><h4>Jokey–at geçmişi</h4><div class="small">Veri henüz yok — TJK yoğun olabilir; gelince kendiliğinden görünür.</div></div>';
+  let rows=''; arr.forEach(x=>{
+    const sag = (x.Kosu>0)
+      ? `${x.Kosu} biniş · <b>${x.Birinci}</b> birinci${x.IlkUc!=null?` · ${x.IlkUc} ilk-3`:''}${x.SonTarih?`<div class="small">son: ${esc(x.SonTarih)}</div>`:''}`
+      : `<span class="mut">bu atla ilk kez biniyor</span>`;
+    rows+=`<div class="rank"><span>${esc(x.At)} <span class="small">/ ${esc(x.Jokey)}</span></span><span>${sag}</span></div>`;
+  });
+  return `<div class="panel"><h4>Jokey–at geçmişi</h4>${rows}<div class="note">Jokeyin bu atla daha önceki binişleri (atın geçmiş koşularından). "İlk kez" = ikili geçmişi yok; 1-2 binişlik örnekler zayıftır.</div></div>`;
+}
+function idmanSn(t){
+  const s=String(t||'').trim();
+  const m=s.match(/(\d{1,2})\.(\d{2})\.(\d{2})/);
+  if(!m) return null;
+  return (+m[1])*60 + (+m[2]) + (+m[3])/100;
+}
+function panelWorkouts(race){
+  const W=race.Idman||{}; const keys=Object.keys(W);
+  if(!keys.length) return '<div class="panel"><h4>Son idmanlar (antrenman)</h4><div class="small">Veri henüz yok — TJK yoğun olabilir; gelince kendiliğinden görünür.</div></div>';
+  const dist=parseInt(race.Mesafe,10)||null;
+  const ev=s=>kisaYer(s).toLocaleLowerCase('tr');
+  const evSehir=ev(race.Sehir||'');
+  const liste=[];
+  (race.Atlar||[]).forEach(h=>{
+    const w=W[h.AtId]; if(!w) return;
+    const sn=w.Son||{}, en=w.EnIyi||{};
+    const durum=String(w.Durum||'').trim();
+    // TJK idman durumu tek harf: R = rahat, Ç = çalışarak, HÇ = hızlı çalışarak.
+    const calis = /ç|calis/i.test(durum);
+    const rahat = /^r/i.test(durum);
+    const baskaSehir = w.Hip ? (ev(w.Hip)!==evSehir) : false;
+    const eski = (w.Gun!=null && w.Gun>30);
+    liste.push({At:h.At, sn:sn, en:en, durum:durum, calis:calis, rahat:rahat, baska:baskaSehir, eski:eski, gun:w.Gun, hip:w.Hip, adet:w.Adet, sonTarih:w.SonTarih, pist:w.Pist, tur:w.Tur, jokey:w.Jokey});
+  });
+  if(!liste.length) return '';
+  // Kiyas mesafesi: en cok atin ayni mesafede idmani varsa onu sec (R = rahat sayilir);
+  // esitlikte kosu mesafesine en yakin olan.
+  const say={};
+  liste.forEach(x=>{ if(x.calis) return; Object.keys(x.sn).forEach(k=>{ say[k]=(say[k]||0)+1; }); });
+  let cmpKey=null, cmpSkor=-1;
+  Object.keys(say).forEach(k=>{
+    const fark = dist ? Math.abs(parseInt(k,10)-dist) : 0;
+    const skor = say[k]*10000 - fark;
+    if(skor>cmpSkor){ cmpSkor=skor; cmpKey=k; }
+  });
+  liste.forEach(x=>{ x.dk=cmpKey; x.sure=cmpKey?x.sn[cmpKey]:null; x.sn2=idmanSn(x.sure); });
+  // Ayni mesafede kosanlar arasinda en iyi derece (calisarak olanlar elenir)
+  let enIyi=null;
+  liste.forEach(x=>{ if(x.sn2!=null && !x.calis && (enIyi==null || x.sn2<enIyi.sn2)) enIyi=x; });
+  const enIyiAt = enIyi?enIyi.At:null;
+  let rows='';
+  liste.forEach(x=>{
+    const parts=[];
+    Object.keys(x.sn).sort((a,b)=>b-a).forEach(k=>{
+      const iyi=x.en[k]&&x.en[k]!==x.sn[k]?` <span class="small">(en iyi ${esc(x.en[k])})</span>`:'';
+      const vurgu = (x.dk===k) ? ' idm-dist':'';
+      parts.push(`<span class="${vurgu.trim()}">${k}m ${esc(x.sn[k])}${iyi}</span>`);
+    });
+    const yas = (x.gun!=null) ? (x.gun+' gün önce' + (x.gun>30 ? ' — eski' : (x.gun<=14 ? ' · yakın' : ''))) : '';
+    const ust = [x.sonTarih, yas, x.hip, x.pist, x.tur, x.jokey].filter(Boolean).map(esc).join(' · ');
+    const etiket=[];
+    if(x.calis) etiket.push('<span class="idm-ele">çalışarak — ele</span>');
+    else if(x.rahat) etiket.push('<span class="idm-ok">rahat</span>');
+    if(x.baska) etiket.push('<span class="idm-uyar">başka şehir</span>');
+    if(x.eski) etiket.push('<span class="idm-uyar">idman eski</span>');
+    if(x.At===enIyiAt) etiket.push('<span class="idm-en">★ en iyi idman</span>');
+    const cls=(x.At===enIyiAt)?' best':'';
+    rows+=`<div class="rank${cls}"><span>${esc(x.At)}<div class="small">${ust}</div><div class="small">${parts.join(' · ')||'derece yok'}</div>${etiket.length?'<div class="small">'+etiket.join(' ')+'</div>':''}</span><span class="small">${x.adet} idman</span></div>`;
+  });
+  return `<div class="panel"><h4>Son idmanlar (antrenman)</h4>${rows}
+    <div class="note">"Çalışarak" yazan idman elenir (yanında çalıştırılmış; rahat galopla kıyaslanmaz). En iyi idman yeşil çerçeveli ve ★; "başka şehir" ve "eski" (30+ gün) uyarıdır. Karşılaştırma bu koşunun mesafesine en yakın (±200 m) idman derecesiyle yapılır; derece küçükse daha hızlıdır.</div></div>`;
+}
+/* Bugünün favorisinin AGF payindan kosullu kazanma olasiligi.
+   Kaynak: 377 gun / 4.518 kosukluk yerel arsiv kalibrasyonu (23.12.2026):
+   AGF 10-20 -> %19 | 20-30 -> %26 | 30-40 -> %34 | 40-55 -> %42 | 55+ -> %58.
+   Son-50 kategori yuzdeleri ise tahmin guctur (sapma +-13p) — sadece karakter bilgisidir. */
+function favBand(race){
+  try{
+    const as=race.Atlar||[]; let p=null;
+    const f=as.find(h=>Number(h.AgfRank)===1);
+    if(f&&isFinite(Number(f.AgfPct))) p=Number(f.AgfPct);
+    if(p==null) as.forEach(h=>{ const v=Number(h.AgfPct); if(isFinite(v)&&(p==null||v>p)) p=v; });
+    if(p==null||p<=0) return null;
+    const pct=p>=55?58:p>=40?42:p>=30?34:p>=20?26:p>=10?19:8;
+    const etik=p>=40?'güçlü':p>=25?'denge':'zayıf';
+    return {agf:p,pct,etik};
+  }catch(e){ return null; }
+}
+function statsPanel(race){
+  const s=race.Istatistik;
+  if(!s) return `<div class="small mut" style="margin-top:10px">İstatistik henüz yüklenmedi. <button class="btn-stats" onclick="event.stopPropagation(); istatistikHesapla('${esc(race.KosuKodu)}')">İstatistiği hesapla (son 50 koşu)</button></div>`;
+  if(s.Hata) return `<div class="small mut" style="margin-top:10px">${esc(s.Hata)}</div>`;
+  let bars=''; const bands=s.HpBantlari||[];
+  const giren={}; (s.HpBantlariGiren||[]).forEach(g=>giren[g.Bant]=g.Oran);
+  const mx=Math.max(1,...bands.map(b=>Math.max(b.Oran||0,giren[b.Bant]||0)));
+  bands.forEach(b=>{ const w=Math.round(100*(b.Oran||0)/mx); const gv=(giren[b.Bant]!=null?giren[b.Bant]:null);
+    bars+=`<div class="bar"><span>${esc(b.Bant)}</span><span class="track"><span class="fill" style="width:${w}%"></span></span><span class="num">%${b.Oran} <span class="mut">/ giren ${gv==null?'—':'%'+gv}</span></span></div>`; });
+  const sk=s.Siklet, skg=s.SikletGiren;
+  const hasF=(s.KadroSayisi||0)>0;
+  const fb=favBand(race);
+  return `<div class="stats">
+    ${statKontroller(race)}
+    <div class="small" style="margin-bottom:8px">${esc(s.Tip)} · ${esc(s.Grup)} · ${s.MesafeBand?esc(s.MesafeBand)+' m · ':''}son ${s.Yil} yıl · ${s.KosuSayisi} koşu</div>
+    <div class="kpi">
+      <div>AGF favorisi <b>${fb?'%'+Math.round(fb.agf):'—'}</b> <span class="small">${fb?esc(fb.etik):''}</span></div>
+      <div>Favori kazanır <b>${fb?'~%'+fb.pct:'—'}</b> <span class="small">banttaki gercek</span></div>
+      <div>Kategori karakteri <b>${hasF&&s.FavoriKazanma!=null&&(s.FavoriBilinenKosu||0)>=30?'%'+s.FavoriKazanma:'—'}</b> <span class="small">son 50 ±13</span></div>
+      <div>En yüksek HP kazandı <b>${hasF&&s.EnYuksekHpKazanma!=null?'%'+s.EnYuksekHpKazanma:'—'}</b></div>
+      <div>Ort. sıklet <b>${sk?sk.Ortalama+' kg':'—'}</b> <span class="small">giren ${skg?skg.Ortalama+' kg':'—'}</span></div>
+      <div>Giren at sayısı <b>${s.HpBantlariGiren?s.HpBantlariGiren.reduce((a,b)=>a+(b.Giren||0),0):'—'}</b></div>
+    </div>
+    ${!hasF?'<div class="small mut" style="margin:-2px 0 6px">Mesafe/cinsiyet süzmesinde kadro verisi alınmaz; favori ve giren oranları bu yüzden boş.</div>':''}
+    <div class="small" style="margin:10px 0 6px">Kazananların handikap puanı dağılımı — kazanan % / giren % (yüksekten düşüğe)</div>
+    <div class="bars">${bars || '<span class="mut">HP verisi yok</span>'}</div>
+    <div class="note">Giren % = o banttaki tüm atların payı. Kazanan % giren %'den belirgin yüksekse bant avantajlı görünür; örneklem ${s.KosuSayisi||0} koşu, tek başına yeterli değildir.</div>
+  </div>`;
+}
+
+function panelProgram(race){
+  const py = race.GenisYorum || race.ProgramYorum; if(!py) return '';
+  return `<div class="verdict v-program"><b>Oyun mantığı (program + jokey + pist + yaş)</b><div class="small">${esc(py.Metin||'')}</div></div>`;
+}
+function panelVerdict(race){
+  const y=race.Yorum; if(!y) return '';
+  const cls={yuksek:'v-yuksek',dusuk:'v-dusuk',orta:'v-orta',yok:'v-yok'}[y.Seviye]||'v-orta';
+  return `<div class="verdict ${cls}"><b>${esc(y.Baslik||'Değerlendirme')}</b><div class="small">${esc(y.Metin||'')}</div></div>`;
+}
+
+const TUR_CACHE={}, TUR_STATE={};
+let TUR_SEQ=0;
+function TUR_STATE_BOSALT(){ for(var k in TUR_STATE){ delete TUR_STATE[k]; } }
+function TUR_CACHE_BOSALT(){ for(var k in TUR_CACHE){ delete TUR_CACHE[k]; } }
+function turOzet(s, sehir, sadi, n){
+  const yer = (sehir && sehir!=='-1') ? (sadi||'Hipodrom') : 'Tüm Türkiye';
+  const ks=(s.Kosular||[]);
+  const rows=ks.slice(0,10).map(r=>`<tr><td>${esc(r.Tarih)}</td><td>${esc(kisaYer(r.Sehir))}</td><td>${esc(r.Pist)}</td><td>${r.Mesafe?r.Mesafe+' m':'—'}</td><td>${esc(r.Irk)}</td><td>${esc(r.At)}</td><td>${r.Kilo!=null?r.Kilo:'—'}</td><td>${r.HP!=null?r.HP:'—'}</td><td>${r.HpSira!=null?r.HpSira:'—'}</td><td>${r.Agf!=null?'%'+r.Agf:'—'}</td><td>${r.Favori?'✔':''}</td></tr>`).join('');
+  const giren={}; (s.HpBantlariGiren||[]).forEach(g=>giren[g.Bant]=g.Oran);
+  const bands=(s.HpBantlari||[]).map(b=>`<span class="mchip">${esc(b.Bant)}: kazanan %${b.Oran} / giren ${giren[b.Bant]!=null?'%'+giren[b.Bant]:'—'}</span>`).join('');
+  const pv=v=>(v==null?'—':'%'+v);
+  return `<div class="small mut">${esc(s.Tip||'')} · ${esc(yer)} · son ${s.KosuSayisi||0} koşu · tam kadro %${s.KadroOran||0}</div>
+  <div class="kpi" style="margin:8px 0">
+    <div>Kategori favorisi <b>${pv(s.FavoriKazanma)}</b> <span class="small">±13</span></div>
+    <div>En yüksek HP <b>${pv(s.EnYuksekHpKazanma)}</b></div>
+    <div>En düşük HP <b>${pv(s.EnDusukHpKazanma)}</b></div>
+    <div>Ort. kilo <b>${s.Siklet?(s.Siklet.Ortalama+' kg'):'—'}</b> <span class="small">giren ${s.SikletGiren?s.SikletGiren.Ortalama+' kg':'—'}</span></div>
+    <div>Ort. yaş <b>${s.OrtYas!=null?s.OrtYas:'—'}</b></div>
+  </div>
+  <div class="small" style="margin:6px 0">Kazananların HP dağılımı: ${bands||'—'}</div>
+  <div style="overflow:auto"><table><thead><tr><th>Tarih</th><th>Şehir</th><th>Pist</th><th>Mesafe</th><th>Irk</th><th>Kazanan</th><th>Kilo</th><th>HP</th><th>HP sıra</th><th>AGF</th><th>Fav</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="small" style="margin-top:6px">Son 10 koşu · <a href="turler.html" target="_blank" rel="noopener">tam sayfa ↗</a></div>`;
+}
+window.turKapat=function(id){ const b=document.getElementById(id+'t'); if(b) b.style.display='none'; };
+async function turIstatistik(id, tip, sehirId, sadi, opt, grup){
+  const box=document.getElementById(id+'t'); if(!box) return;
+  const st = TUR_STATE[id] || (TUR_STATE[id]={sehir:(sehirId?String(sehirId):'-1'), n:50});
+  if(opt){ if(opt.sehir!=null) st.sehir=String(opt.sehir); if(opt.n) st.n=Number(opt.n); }
+  if(!opt && box.style.display!=='none'){ box.style.display='none'; return; }
+  box.style.display='block';
+  try{ box.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){ box.scrollIntoView(); }
+  const tq=(tip||'').replace(/'/g,'').replace(/"/g,'');
+  const sq=(sadi||'').replace(/'/g,'').replace(/"/g,'');
+  const gq=(grup||'').replace(/'/g,'').replace(/"/g,'');
+  const call=(o)=>`turIstatistik('${id}','${tq}','${sehirId||''}','${sq}',${o},'${gq}')`;
+  let bar='<div class="small" style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">';
+  bar+=`<a class="sizebtn${st.sehir==='-1'?' sel':''}" href="#" onclick="${call("{sehir:'-1'}")};return false">Tüm Türkiye</a>`;
+  if(sadi){ bar+=`<a class="sizebtn${st.sehir!=='-1'?' sel':''}" href="#" onclick="${call("{sehir:'"+String(sehirId||'')+"'}")};return false">${esc(sadi)}</a>`; }
+  bar+='<span style="width:8px"></span>';
+  [50,100,200].forEach(k=>{ bar+=`<a class="sizebtn${st.n===k?' sel':''}" href="#" onclick="${call('{n:'+k+'}')};return false">son ${k}</a>`; });
+  bar+='<a class="sizebtn" href="#" onclick="turKapat(\''+id+'\');return false" style="margin-left:auto">kapat ✕</a>';
+  bar+='</div>';
+  box.innerHTML = bar + '<div id="'+id+'tb" class="small mut">İstatistik yükleniyor… ('+esc(tip||'')+')</div>';
+  const body=document.getElementById(id+'tb');
+  const key=(tip||'')+'|'+(grup||'')+'|'+st.sehir+'|'+st.n;
+  if(TUR_CACHE[key]){ body.innerHTML=TUR_CACHE[key]; return; }
+  const turSeq=++TUR_SEQ;
+  try{
+    const r=await fetch('/api/istatistik?tip='+encodeURIComponent(tip||'')+'&grup='+encodeURIComponent(grup||'')+'&n='+st.n+'&sehir='+encodeURIComponent(st.sehir));
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const s=await r.json();
+    if(turSeq!==TUR_SEQ) return;
+    if(s.Hazirlaniyor){
+      window.__TUR_T=window.__TUR_T||{};
+      const tk=id+'|'+key, simdi=Date.now(), rec=window.__TUR_T[tk]||(window.__TUR_T[tk]={n:0,t:simdi});
+      if(simdi-rec.t>5*60*1000){ rec.n=0; rec.t=simdi; }
+      if(rec.n>=6){ body.innerHTML='<div class="hazirbox"><b>Bu istatistik şimdilik hazırlanmadı.</b> TJK yoğun olabilir — sayfayı sonra açtığında kendiliğinden yeniden denenecek.</div>'; return; }
+      rec.n++;
+      body.innerHTML='<div class="hazirbox"><b>İstatistik hazırlanıyor…</b> TJK geçmişi taranıyor; birkaç dakika içinde kendiliğinden dolacak.</div>'; setTimeout(function(){ turIstatistik(id,tip,sehirId,sadi,{sehir:st.sehir,n:st.n},grup); }, 8000); return;
+    }
+    if(s.Hata) throw new Error(s.Hata);
+    TUR_CACHE[key]=turOzet(s, st.sehir, sadi, st.n); body.innerHTML=TUR_CACHE[key];
+  }catch(e){
+    body.innerHTML='<div class="small mut">İstatistik alınamadı ('+esc((e&&e.message)||'hata')+'). <a href="#" onclick="'+call('{}')+';return false">tekrar dene</a></div>';
+  }
+}
+function secimOzet(race, rid){
+  const S=race.Secim; if(!S||!S.Onculer||!S.Onculer.length) return '';
+  const o=S.Onculer;
+  const fav=o[0];
+  const fl=(S.Liste||[]).find(x=>String(x.At)===String(fav.At));
+  const why=(fl&&fl.Neden&&fl.Neden.length)?`<span class="sb-why">neden: ${esc(fl.Neden.join(' · '))}</span>`:'';
+  let pz='';
+  const mk=piyasaShareOf(race.Atlar||[]), md=modelDagilim(race);
+  if(mk.top && mk.share>0){
+    const s=Math.round(mk.share*100);
+    let ix=-1;
+    if(md){
+      ix=md.findIndex(x=>String(x.At)===String(mk.top.At));
+      pz=`<span class="sb-why">Piyasa: ${esc(mk.top.At)} %${s} · model ${ix>=0?(ix+1)+'. sıra':'-'} ${ix===0?'(uyumlu)':'(ayrı)'}</span>`;
+    } else pz=`<span class="sb-why">Piyasa: ${esc(mk.top.At)} %${s}</span>`;
+    if(mk.share>=0.60 && md && String(md[0].At)===String(mk.top.At) && (race.Atlar||[]).length<=11){
+      pz+=`<span class="sb2 fav" title="Piyasa payı ≥%60, model aynı atı gösteriyor ve en fazla 11 at: tek at adayı">tek adayı</span>`;
+    }
+    /* Değer adayı: modelin 1.'si piyasa favorisi değil AMA model olasılığı piyasa payının belirkin üstünde. */
+    if(md && ix>0 && md[0].p > 1.6*mk.share){
+      pz+=`<span class="sb2" title="Modelin 1. sıradaki atının olasılığı, piyasa favorisinin ima ettiği payın belirgin üstünde: piyasa altı (value) adayı" style="border-color:var(--warn)">değer</span>`;
+    }
+  }
+  return `<div class="secimbadge" onclick="toggleRace('${rid}')" title="Puan = form, pist, mesafe, HP, kilo, jokey, idman ve ikili geçmenin ağırlıklı bileşimi. Kıyas ve sinyal ayrıntısı aşağıdaki Seçim panelinde.">
+    <span class="mut" style="font-size:11px;font-weight:600">ÖNE ÇIKANLAR</span>
+    ${o.map((x,i)=>`<span class="sb2${i===0?' fav':''}"><b>${i===0?'★ ':(i+1)+'. '}${esc(x.At)}</b><span class="mut">${x.Puan}p</span></span>`).join('')}
+    ${why}${pz}</div>`;
+}
+/* ================= ALTILI & TEK ÖNERİSİ ================= */
+var KUPON_NS={};
+/* Piyasa gucu: canli ganyan %60 + AGF %40. Ganyan yoksa AGF, AGF yoksa ganyan. */
+function piyasaGucH(h){
+  var g=Number(h.Gny), a=Number(h.AgfPct);
+  var gv=(isFinite(g)&&g>1)?100/g:0;
+  var av=(isFinite(a)&&a>0)?a:0;
+  if(gv>0 && av>0) return gv*0.6+av*0.4;
+  return gv||av;
+}
+function piyasaShareOf(atlar){
+  var sum=0, mx=-1, top=null;
+  (atlar||[]).forEach(function(h){ var v=piyasaGucH(h); if(v>0){ sum+=v; if(v>mx){ mx=v; top=h; } } });
+  return {share:(top&&sum>0)?mx/sum:0, top:top, sum:sum};
+}
+function modelDagilim(race){
+  var lst=(race&&race.Secim&&race.Secim.Liste)||[], arr=[];
+  lst.forEach(function(x){ var p=Number(x.Puan); if(isFinite(p)) arr.push({At:String(x.At), Puan:p}); });
+  if(!arr.length) return null;
+  var mx=Math.max.apply(null, arr.map(function(x){ return x.Puan; })), sum=0;
+  arr.forEach(function(x){ x.p=Math.exp((x.Puan-mx)/6); sum+=x.p; });
+  arr.forEach(function(x){ x.p=x.p/sum; });
+  arr.sort(function(a,b){ return b.p-a.p; });
+  return arr;
+}
+function kuponLegHesap(race){
+  var atlar=race.Atlar||[];
+  var mk=piyasaShareOf(atlar), md=modelDagilim(race), mm={};
+  if(md) md.forEach(function(x){ mm[String(x.At)]=x; });
+  var hasMkt=mk.share>0, sum=mk.sum;
+  var list=atlar.map(function(h){
+    var a=piyasaGucH(h);
+    var share=hasMkt?(a/Math.max(sum,1)):0;
+    var mp=(mm[String(h.At)]&&mm[String(h.At)].p)||0;
+    return {h:h, at:String(h.At), no:h.Sira, share:share, p:mp, blend:hasMkt?(0.60*share+0.40*mp):mp};
+  }).sort(function(x,y){ return y.blend-x.blend; });
+  var favAt=mk.top?String(mk.top.At):(list[0]?list[0].at:'');
+  var mpF=(mm[favAt]&&mm[favAt].p)||0;
+  var sir=md?md.findIndex(function(x){ return x.At===favAt; })+1:0;
+  var uyum=!!(mk.top&&md&&String(md[0].At)===String(mk.top.At));
+  var gec=(race.Istatistik&&isFinite(race.Istatistik.FavoriKazanma)&&(race.Istatistik.KosuSayisi||0)>=10)?Number(race.Istatistik.FavoriKazanma)/100:0.32;
+  var conf=hasMkt?(0.62*mk.share+0.30*mpF+0.08*gec):(0.55*mpF+0.45*gec);
+  if(hasMkt && md && !uyum) conf*=0.90;
+  if(atlar.length>12) conf*=0.96;
+  conf=Math.max(0,Math.min(0.95,conf));
+  /* Tek (tek at) güveni: yalnız sıralama değil, MUTLAK kazanma olasılığı ve
+     2. atla fark. Böylece "blokta en iyi" diye zayıf favoriyi tek atmıyoruz. */
+  var p1=(list[0]&&list[0].blend)||0, p2=(list[1]&&list[1].blend)||0;
+  var fark=Math.max(0,p1-p2);
+  /* Mutlak olasılığı, bu koşu tipinin tarihsel favori kazanma oranıyla yumuşat:
+     %18 favori kazanma oranı olan bir tipte "piyasa favorisi" abartılı sayılmasın. */
+  var taban=(gec>0?gec:0.32);
+  var pK=0.75*p1+0.25*taban;
+  var guven=100*pK + Math.min(15,60*fark) + (uyum?5:-5) + (atlar.length<=8?3:(atlar.length>=12?-5:0));
+  guven=Math.max(0,Math.min(97,Math.round(guven)));
+  /* Tek at eşiği: yüksek mutlak olasılık + 2. atla net fark + model/piyasa uyumu
+     + tipin favori kazanma oranı. Eşiği geçmeyen ayağa tek atılmaz. */
+  var tek=(pK>=0.45 && fark>=0.15 && (uyum || pK>=0.55) && gec>=0.25);
+  var tekNeden=tek?'':(gec<0.25?'bu koşu tipinde favori kazanma oranı düşük':(pK<0.45?'bariz favori yok (piyasa payı düşük)':(fark<0.15?'2. atla fark az':'model ile piyasa ayrı')));
+  return {race:race, list:list, hasMkt:hasMkt, hasModel:!!md, share:mk.share, conf:conf, uyum:uyum, favAt:favAt, mpF:mpF, sir:sir, gec:gec, n:atlar.length,
+    p1:p1, p2:p2, fark:fark, pK:pK, guven:guven, tek:tek, tekNeden:tekNeden};
+}
+function kuponVarsayilanNs(legs){
+  return legs.map(function(L){ return Math.max(1,Math.min(6,L.n,2)); });
+}
+function kuponBloklari(){
+  var out=[], gun=currentDay(); if(!gun) return out;
+  (gun.Sehirler||[]).forEach(function(c){
+    if(c.Yabanci) return;
+    var ks=(c.Kosular||[]).slice().sort(function(a,b){ return (Number(a.KosuNo)||0)-(Number(b.KosuNo)||0); });
+    if(ks.length<6) return;
+    var starts=[1];
+    if(ks.length>=8) starts.push(3); else if(ks.length===7) starts.push(2);
+    starts.forEach(function(st){
+      // Gerçek altılı bloğu: 6 koşu ve koşu numaraları tam olarak ardışık olmalı.
+      var arr=[];
+      ks.forEach(function(r,i){ var no=Number(r.KosuNo)||(i+1); if(no>=st && no<st+6) arr.push({r:r, no:no}); });
+      if(arr.length!==6) return;
+      arr.sort(function(a,b){ return a.no-b.no; });
+      for(var ni=0; ni<6; ni++){ if(arr[ni].no !== st+ni) return; }
+      out.push({id:String(gun.TarihISO||gun.Tarih||'')+'|'+String(c.SehirId)+'|'+st, sehir:c.Ad, start:st, end:st+5, races:arr.map(function(x){ return x.r; })});
+    });
+  });
+  return out;
+}
+function kuponBlokHesap(blk){
+  var legs=blk.races.map(kuponLegHesap);
+  var sirali=legs.map(function(L,i){ return {i:i, guven:L.guven, conf:L.conf, tek:L.tek}; }).sort(function(a,b){ return b.guven-a.guven; });
+  /* Yalnız mutlak eşiği geçen ayaklar "tek" olur; blokta hiç yoksa boş kalır. */
+  var top2=sirali.filter(function(x){ return x.tek; }).slice(0,2).map(function(x){ return x.i; });
+  var enIyi=sirali.length?sirali[0]:null;
+  var ns=KUPON_NS[blk.id];
+  if(!ns || ns.length!==6) ns=kuponVarsayilanNs(legs);
+  ns=ns.map(function(n,i){ return Math.max(1,Math.min(6,legs[i].n,Math.round(n)||1)); });
+  return {legs:legs, top2:top2, enIyi:enIyi, ns:ns.slice()};
+}
+function kuponSecim(L,n){
+  n=Math.max(1,Math.min(6,L.n,Math.round(n)||1));
+  var sel=L.list.slice(0,n);
+  var kap=sel.reduce(function(a,x){ return a+(L.hasMkt?x.share:x.p); },0);
+  return {sel:sel, n:n, kap:Math.min(0.99,kap)};
+}
+function kuponButce(blk, butce, unit){
+  var H=kuponBlokHesap(blk), legs=H.legs, ns=H.ns.slice();
+  function mal(a){ return a.reduce(function(x,n){ return x*n; },1)*unit; }
+  function kap(i,n){ return kuponSecim(legs[i],n).kap; }
+  while(mal(ns)>butce){
+    var kir=-1;
+    for(var q=0;q<6;q++){ if(ns[q]>1 && (kir<0 || ns[q]>ns[kir])) kir=q; }
+    if(kir<0) break;
+    ns[kir]--;
+  }
+  var cost=mal(ns);
+  for(;;){
+    var best=null;
+    for(var i=0;i<6;i++){
+      var n=ns[i], maxN=Math.min(legs[i].n,6);
+      if(n>=maxN) continue;
+      var nc=cost/n*(n+1);
+      if(nc>butce) continue;
+      var kaz=(kap(i,n+1)-kap(i,n))/Math.max(nc-cost,1e-9);
+      if(!best || kaz>best.k) best={i:i, k:kaz, c:nc};
+    }
+    if(!best || best.k<=0.0001) break;
+    ns[best.i]++; cost=best.c;
+    if(cost>=butce) break;
+  }
+  return ns;
+}
+function kuponAc(){
+  var p=document.getElementById('kuponPanel'); if(!p) return;
+  p.hidden=false; kuponCiz();
+  try{ p.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
+}
+function kuponKapat(){
+  var p=document.getElementById('kuponPanel'); if(p) p.hidden=true;
+}
+/* Kupon takibi: seçimi localStorage'a yazar; performans sayfası gerçek sonuçlarla isabet/getiri hesaplar. */
+function kuponTakibeAl(blk){
+  if(!blk) return;
+  try{
+    var H=kuponBlokHesap(blk), ns=H.ns.slice();
+    var unit=Math.max(0.1,Number((document.getElementById('kupUnit')||{}).value)||1);
+    var gun=currentDay()||{};
+    var tISO=gun.TarihISO||'';
+    if(!tISO && gun.Tarih){ var q=String(gun.Tarih).replace(/\//g,'.').split('.'); if(q.length===3) tISO=q[2]+'-'+('0'+q[1]).slice(-2)+'-'+('0'+q[0]).slice(-2); }
+    var kayit={ tarih:tISO, tarihTR:(gun.Tarih||''), blok:blk.id, sehir:blk.sehir, start:blk.start, unit:unit,
+      ayaklar:blk.races.map(function(r,ri){ var S=kuponSecim(H.legs[ri],ns[ri]); return { kosu:r.KosuNo, atlar:S.sel.map(function(x){ return String(x.at); }), n:S.n }; }),
+      teks:(H.top2||[]).map(function(ix){ var S=kuponSecim(H.legs[ix],ns[ix]); return { kosu:blk.races[ix].KosuNo, at:String(S.sel[0].at), guven:H.legs[ix].guven }; }) };
+    var kayitlar=[];
+    try{ kayitlar=JSON.parse(localStorage.getItem('at-kuponlar')||'[]'); }catch(e){}
+    kayitlar=kayitlar.filter(function(x){ return x.blok!==kayit.blok; });
+    kayitlar.push(kayit);
+    if(kayitlar.length>200) kayitlar=kayitlar.slice(-200);
+    localStorage.setItem('at-kuponlar', JSON.stringify(kayitlar));
+    var b=document.querySelector('.kb[data-kb="'+blk.id+'"] [data-kup="takip"]');
+    if(b){ var eski=b.textContent; b.textContent='Takipte ✓'; setTimeout(function(){ b.textContent=eski; },1500); }
+  }catch(e){}
+}
+function kuponCiz(){
+  var p=document.getElementById('kuponPanel');
+  if(!p || p.hidden) return;
+  var ic=document.getElementById('kuponIcerik'), alt=document.getElementById('kuponAlt');
+  var unit=Math.max(0.1,Number((document.getElementById('kupUnit')||{}).value)||1);
+  var butce=Math.max(0,Number((document.getElementById('kupButce')||{}).value)||0);
+  var blks=kuponBloklari();
+  if(alt) alt.textContent=(currentDay()?currentDay().Tarih:'')+' · '+blks.length+' altılı bloğu';
+  if(!blks.length){ ic.innerHTML='<div class="small mut" style="padding:8px 0">Bu günde 6 koşuluk altılı bloğu yok.</div>'; return; }
+  ic.innerHTML=blks.map(function(blk){
+    var H=kuponBlokHesap(blk), legs=H.legs, ns=H.ns, top2=H.top2;
+    var satir='', comb=1, kapT=1;
+    legs.forEach(function(L,i){
+      var S=kuponSecim(L,ns[i]); comb*=S.n; kapT*=S.kap;
+      var ad=S.sel.map(function(x){ return (x.no?x.no+'-':'')+esc(x.at); }).join(', ');
+      satir+='<tr'+(top2.indexOf(i)>=0?' class="tek-ayak"':'')+'><td class="num">'+(i+1)+'</td>'+
+        '<td class="num">'+esc(L.race.KosuNo)+'</td>'+
+        '<td>'+ad+'</td>'+
+        '<td class="num">'+S.n+'</td>'+
+        '<td class="num">%'+Math.round(S.kap*100)+'</td></tr>';
+    });
+    function tekRow(ix,sira){
+      var L=legs[ix], S=kuponSecim(L,ns[ix]);
+      var cl=L.tek?'tg':'tz';
+      var sinif=!L.hasMkt?'AGF bekleniyor':(L.tek?'tek uygun':'tek değil — '+L.tekNeden);
+      var ad=S.sel[0]?(S.sel[0].no?S.sel[0].no+'-':'')+S.sel[0].at:'—';
+      return '<div class="tekRow"><span class="tn">'+sira+'.</span><b>'+(ix+1)+'. ayak · '+esc(ad)+'</b>'+
+        '<span class="'+cl+'">güven %'+L.guven+'</span>'+
+        '<span class="small mut">tahmin ~%'+Math.round(L.pK*100)+' · 2. fark %'+Math.round(L.fark*100)+
+        (L.hasMkt?(' · piyasa %'+Math.round(L.share*100)):'')+
+        (L.hasModel?(' · model '+(L.sir>0?L.sir+'. sıra':'listede değil')):'')+' · '+L.n+' at · '+
+        (L.hasMkt?(L.hasModel?(L.uyum?'uyumlu':'ayrı'):'model yüklenmedi'):'AGF yok')+' · '+sinif+'</span></div>';
+    }
+    var maliyet=comb*unit;
+    var uyari=(butce>0 && maliyet>butce)?'<span class="uyari">bütçe aşıldı</span>':'';
+    var kupon=blk.races.map(function(r,ri){
+      var L=legs[ri], S=kuponSecim(L,ns[ri]);
+      return S.sel.map(function(x){ return (x.no?x.no+'-':'')+x.at; }).join(', ');
+    }).join(' / ');
+    return '<div class="kb" data-kb="'+esc(blk.id)+'">'+
+      '<div class="kb-h"><b>'+esc(kisaYer(blk.sehir))+' · '+blk.start+'.-'+blk.end+'. koşu</b>'+
+      '<span class="small mut">6 ayak</span><span class="kb-btns">'+[1,2,3,4,5,6].map(function(n){
+        return '<button type="button" data-kup="n" data-id="'+esc(blk.id)+'" data-n="'+n+'"'+(ns.every(function(x){ return x===n; })?' class="on"':'')+'>'+n+' at</button>';
+      }).join('')+
+      '<button type="button" data-kup="tek2" data-id="'+esc(blk.id)+'"'+(top2.length?'':' disabled')+' title="'+(top2.length?'En güvenilir ayağı tek ata indirir':'Tek eşiğini geçen ayak yok')+'">2 tek</button>'+
+      '<button type="button" data-kup="butce" data-id="'+esc(blk.id)+'">Bütçeye göre</button></span></div>'+
+      '<div class="tekKart"><h5>'+(top2.length?(top2.length===1?'EN GÜVENİLİR TEK AYAK':'EN GÜVENİLİR 2 AYAK')+' · tek atmak için':'TEK İÇİN UYGUN AYAK YOK')+'</h5>'+
+      (top2.length?top2.map(function(ix,si){ return tekRow(ix,String(si+1)); }).join(''):
+        '<div class="small mut" style="padding:4px 0">Bu blokta hiçbir ayak tek eşiğini geçmiyor (mutlak favori payı ve 2. atla fark yetersiz). '+
+        (H.enIyi?('En güvenli aday <b>'+(H.enIyi.i+1)+'. ayak</b> (güven %'+H.enIyi.guven+'). '):'')+
+        'Tek atmak yerine o ayağa en az 2 at bırak; kupon yine altılıyı yakalayabilir.</div>')+'</div>'+
+      '<div class="tabloSar"><table><thead><tr><th class="num">#</th><th class="num">Koşu</th><th>Seçilen atlar</th><th class="num">At</th><th class="num">Kapsam</th></tr></thead><tbody>'+satir+'</tbody></table></div>'+
+      '<div class="kb-f"><b>'+comb+' kombinasyon · '+maliyet.toFixed(2).replace('.',',')+' TL</b>'+
+      '<span class="small mut">kapsam ~%'+Math.round(kapT*100)+' '+uyari+'</span>'+
+      '<span style="margin-left:auto"><button type="button" data-kup="takip" data-id="'+esc(blk.id)+'" title="Bu kuponu takibe al: performans sayfasında gerçek sonuçlarla isabet ve getiri hesaplanır">Takibe al</button>'+
+      '<button type="button" data-kup="kopya" data-kupon="'+esc(kupon)+'">Kuponu kopyala</button></span></div>'+
+      '<div class="small mut" style="margin-top:4px">'+esc(kupon)+'</div></div>';
+  }).join('');
+}
+(function(){
+  // Koşu türü çipi: veri özniteliklerinden oku (TJK adlarında kesme işareti olsa bile güvenli).
+  document.addEventListener('click',function(e){
+    var a=e.target.closest?e.target.closest('a[data-turac]'):null;
+    if(!a) return;
+    e.stopPropagation();
+    try{
+      e.preventDefault();
+      turIstatistik(a.getAttribute('data-id'), a.getAttribute('data-tip'), a.getAttribute('data-sehir'), a.getAttribute('data-sadi'), null, a.getAttribute('data-grup'));
+    }catch(err){ window.location.href='turler.html'; }
+  });
+  document.addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('[data-kup]'):null;
+    if(!b) return;
+    var act=b.getAttribute('data-kup'), id=b.getAttribute('data-id');
+    var blk=null; kuponBloklari().forEach(function(x){ if(x.id===id) blk=x; });
+    if(act==='kopya'){
+      var t=b.getAttribute('data-kupon')||'';
+      var tamam=function(){ b.textContent='Kopyalandı ✓'; setTimeout(function(){ b.textContent='Kuponu kopyala'; },1500); };
+      var yedek=function(){
+        var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+        try{ document.execCommand('copy'); tamam(); }catch(err2){ b.textContent='Kopyalanamadı'; }
+        ta.remove();
+      };
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(tamam, yedek); }
+      else yedek();
+      return;
+    }
+    if(act==='takip'){
+      kuponTakibeAl(blk);
+      return;
+    }
+    if(!blk) return;
+    var H=kuponBlokHesap(blk), ns=H.ns.slice();
+    if(act==='n'){
+      var n=Math.max(1,Math.min(6,Number(b.getAttribute('data-n'))||1));
+      ns=ns.map(function(){ return n; });
+    } else if(act==='tek2'){
+      if(!H.top2.length) return;
+      ns=H.ns.slice();
+      H.top2.forEach(function(ix){ ns[ix]=1; });
+    } else if(act==='butce'){
+      var unit=Math.max(0.1,Number((document.getElementById('kupUnit')||{}).value)||1);
+      var butce=Math.max(1,Number((document.getElementById('kupButce')||{}).value)||1);
+      ns=kuponButce(blk,butce,unit);
+    }
+    KUPON_NS[blk.id]=ns;
+    kuponCiz();
+  });
+})();
+function gecmisBakis(race, rid){
+  const s=race.Istatistik; if(!s||s.Hata) return '';
+  if((s.KosuSayisi||0)<10) return '';
+  const trn=v=>String(v).replace('.',',');
+  // Eski önbelleklerde kazanan ayrıştırması bozuk olabiliyor: 20+ koşuda favori %0
+  // ve sürpriz %100 görünüyorsa oran yanıltıcıdır; gösterme.
+  const favGuvenli = !(s.FavoriKazanma!=null && s.KosuSayisi>=10 && s.FavoriKazanma<=1);
+  const hpGuvenli = !(s.EnYuksekHpKazanma!=null && s.KosuSayisi>=10 && s.EnYuksekHpKazanma===0 && (s.KadroSayisi||0)>0);
+  const bits=[];
+  if(favGuvenli && s.FavoriKazanma!=null) bits.push(`kategori favorisi %${trn(s.FavoriKazanma)} ±13`);
+  if(hpGuvenli && s.EnYuksekHpKazanma!=null) bits.push(`en yüksek HP %${trn(s.EnYuksekHpKazanma)}`);
+  if(s.HafifKazanmaOran!=null) bits.push(`hafif at %${trn(s.HafifKazanmaOran)}`);
+  if(s.AgirKazanmaOran!=null) bits.push(`ağır at %${trn(s.AgirKazanmaOran)}`);
+  if(s.KazananGanyanOrt!=null) bits.push(`ort. ganyan ${trn(s.KazananGanyanOrt)}`);
+  if(s.BuyukGanyanOran!=null) bits.push(`10+ ganyan %${trn(s.BuyukGanyanOran)}`);
+  let okuma='';
+  // Okuma bugünün favorisinin AGF bandindan (377 gun kalibrasyonu); kategori yuzdesi sadece karakterdir.
+  const fb2=favBand(race);
+  if(fb2){
+    if(fb2.pct>=42) okuma=`favoriye güvenilir (AGF %${Math.round(fb2.agf)} → ~%${fb2.pct})`;
+    else if(fb2.pct>=34) okuma=`favori + plase (AGF %${Math.round(fb2.agf)} → ~%${fb2.pct})`;
+    else if(fb2.pct>=26) okuma=`karma — geniş yaz (AGF %${Math.round(fb2.agf)} → ~%${fb2.pct})`;
+    else okuma=`favori zayıf — sürpriz açık (AGF %${Math.round(fb2.agf)} → ~%${fb2.pct})`;
+  } else {
+    const f=s.FavoriKazanma;
+    if(f!=null && (s.FavoriBilinenKosu||0)>=30){
+      if(f>=45) okuma='kategori favorisi yüksek — yine de bugünü AGF belirler';
+      else if(f<=20) okuma='kategori sürprize açık';
+    }
+  }
+  const kume=[race.Tip,race.Grup,(s.MesafeBand? s.MesafeBand+' m':''),race.Pist].filter(Boolean).join(' · ');
+  return `<div class="gecmisbadge" onclick="toggleRace('${rid}')" title="Aynı tip/mesafe/pist koşularda son ${s.KosuSayisi} koşunun karakteri (±13 puan sapmalı — bugünün kararını AGF bandı verir). Favori = AGF 1. sıradaki at. Hafif/ağır = kazananın alan ortalama kilosuna göre durumu. Ort. ganyan = kazananların ortalama ganyanı.">
+    <span class="mut" style="font-size:11px;font-weight:600">GEÇMİŞ BAKIŞ</span>
+    <span class="mut">${s.KosuSayisi} koşu · ${esc(kume)}</span>
+    ${bits.map(t=>`<span class="gb">${esc(t)}</span>`).join('')}
+    ${okuma?`<b class="gb-ok">${esc(okuma)}</b>`:''}</div>`;
+}
+function raceCard(race, idx){
+  const id='r'+idx;
+  // Kart gövdesi açık mı? Kullanıcının açma/kapama seçimi yeniden çizimde korunur;
+  // öntanımlı: mobilde yalnız ilk kart açık, masaüstünde hepsi.
+  const govdeAcik = OPEN_BODIES.hasOwnProperty(id) ? !!OPEN_BODIES[id] : !((window.innerWidth<=700) && idx>0);
+  const pistCls=race.Pist==='Çim'?'cim':(race.Pist==='Kum'?'kum':'');
+  const sonucVar = h => h.Sonuc!=null && /^\d+$/.test(String(h.Sonuc).trim());
+  const done = isPast(currentDay().Tarih) || (race.Atlar||[]).some(sonucVar);
+  const ilk4 = (race.Atlar||[])
+      .filter(sonucVar)
+      .sort((a,b)=>parseInt(a.Sonuc,10)-parseInt(b.Sonuc,10))
+      .slice(0,4);
+  const gnyK = h => {
+    if(h.Gny==null || String(h.Gny).trim()==='') return '';
+    const n=Number(h.Gny);
+    return ' <span class="mut" style="font-weight:400">('+(Number.isFinite(n)?n.toFixed(2).replace('.',','):esc(h.Gny))+')</span>';
+  };
+  const hasAnalysis = race.__detay || (race.JokeySira && race.JokeySira.length) || (race.IkiliGecme && race.IkiliGecme.Liste && race.IkiliGecme.Liste.length) || (race.Yuzey && Object.keys(race.Yuzey).length) || (race.Idman && Object.keys(race.Idman).length) || !!race.Secim;
+  const raceCls = 'race';
+  const jkAra = (race.Atlar||[]).map(h=>{
+    if(!h.Jokey) return '';
+    const tam=String(tamAd(h.Jokey));
+    return jUp(h.Jokey).replace(/[^A-Z0-9]/g,'')+' '+jUp(tam).replace(/[^A-Z0-9]/g,'')+' '+jUp(tam);
+  }).join(' ');
+  return `<section class="${raceCls}" data-jk="${esc(jkAra)}" data-sehirid="${esc(race.SehirId||'')}" data-kosu="${esc(race.KosuKodu||'')}" id="${id}">
+    <div class="race-h" onclick="toggleRace('${id}')">
+      <span class="race-no">${esc(race.KosuNo)}. Koşu ${esc(race.Saat||'')}</span>
+      <span class="chip">${esc(kisaYer(race.Sehir||''))}</span>
+      <a class="chip link" href="turler.html" data-turac="1" data-id="${id}" data-tip="${esc(race.Tip||'')}" data-sehir="${esc(race.SehirId||'')}" data-sadi="${esc(race.Sehir||'')}" data-grup="${esc(race.Grup||'')}" title="Tıklayınca bu koşu türünün son 50 koşusu burada açılır">${esc(race.Tip)||'—'} ▾</a>
+      <span class="chip">${esc(race.Grup)||''}</span>
+      ${race.Cinsiyet?`<span class="chip">${esc(race.Cinsiyet)}</span>`:''}
+      <span class="chip">${race.Mesafe?race.Mesafe+' m':''}</span>
+      ${race.Pist?`<span class="chip pist ${pistCls}">${esc(race.Pist)}</span>`:''}
+      ${race.Yorum&&race.Yorum.Seviye&&race.Yorum.Seviye!=='yok'?`<span class="chip">Sürpriz: ${race.Yorum.Seviye==='yuksek'?'Yüksek':(race.Yorum.Seviye==='dusuk'?'Düşük':'Orta')}</span>`:''}
+      ${done?'<span class="chip done">bitti</span>':''}
+      <span class="spacer"></span><span class="toggle">aç/kapat ▾</span>
+    </div>
+    ${ilk4.length?`<div class="sonucbar" onclick="toggleRace('${id}')" title="Günün biten koşusu — parantez içi ganyan">
+      <span class="sb-ad">Sonuç</span>
+      ${ilk4.map((h,i)=>`<span class="sb-at"><b>${i+1}.</b> ${esc(h.At)}${gnyK(h)}</span>`).join('')}
+    </div>`:''}
+    ${secimOzet(race,id)}
+    ${gecmisBakis(race,id)}
+    <div class="race-b" id="${id}b"${govdeAcik?'':' style="display:none"'}>
+      <div id="${id}t" class="turstat" style="display:none"></div>
+      ${panelProgram(race)}
+      ${panelVerdict(race)}
+      ${horseTable(race)}
+      ${hasAnalysis
+        ? `<div class="panels">
+        ${panelSelection(race)}
+        ${panelJockey(race)}
+        ${panelH2H(race)}
+        ${panelOrigin(race)}
+        ${panelConsensus(race)}
+        ${panelForm(race)}
+        ${panelCombo(race)}
+        ${panelWorkouts(race)}
+        ${panelMesafe(race)}
+      </div>`
+        : ''}
+      <button class="btn-stats" onclick="event.stopPropagation(); analizYukle('${esc(race.KosuKodu)}')">${hasAnalysis?'Ayrıntılı analizi yenile':'Ayrıntılı analizi yükle (jokey · kum/çim · ikili geçme · istatistik)'}</button>
+      <button class="btn-stats ikincil" onclick="event.stopPropagation(); var k='${esc(race.KosuKodu)}'; var e=document.getElementById('${id}s'); var sh=(e.style.display==='none'); e.style.display=sh?'block':'none'; OPEN_STATS[k]=sh;">İstatistik ▾</button>
+      <div id="${id}s" style="display:${OPEN_STATS[String(race.KosuKodu)]?'block':'none'}">${statsPanel(race)}</div>
+    </div>
+  </section>`;
+}
+let RK_T=null, RK_AGAN=false;
+function renderKeep(){
+  // Ark arka gelen küçük tazelemeleri tek çizimde birleştir (telefonda kilitlenme önlemi).
+  if(RK_T){ RK_AGAN=true; return; }
+  RK_T=setTimeout(function(){
+    RK_T=null;
+    const y=window.scrollY||window.pageYOffset||0;
+    const again=RK_AGAN; RK_AGAN=false;
+    render();
+    try{ window.scrollTo(0,y); }catch(e){}
+    if(again) renderKeep();
+  }, 250);
+}
+// Acilan kosunun ayrintisini/istatistigini kendiliginden getir (tek tek tiklamayi azaltir).
+let OTO_KUYRUK=[], OTO_CAL=false, OTO_BASLADI=false;
+function otoAnaliz(k){
+  k=String(k||''); if(!k || OTO_KUYRUK.indexOf(k)>=0) return;
+  OTO_KUYRUK.push(k); otoIsle();
+}
+async function otoIsle(){
+  if(OTO_CAL) return; OTO_CAL=true;
+  while(OTO_KUYRUK.length){
+    const k=OTO_KUYRUK.shift();
+    try{
+      const r=findRace(k);
+      if(r && !r.Secim && !r.__detay){ await analizYukle(k); }
+      istatistikOto(k).catch(function(){});
+    }catch(e){}
+  }
+  OTO_CAL=false;
+}
+async function istatistikOto(k){
+  const race=findRace(k); if(!race || race.Istatistik) return;
+  const seq=loadSeq;
+  const sel=race._statSel||{};
+  const gr2=(sel.grup!==undefined)?sel.grup:(race.Grup||'');
+  const ms2=(sel.mesafe!==undefined)?sel.mesafe:mBand(race.Mesafe);
+  const cn2=(sel.cins!==undefined)?sel.cins:raceCins(race);
+  const u='/api/istatistik?tip='+encodeURIComponent(race.Tip||'')+'&grup='+encodeURIComponent(gr2)+'&mesafe='+encodeURIComponent(ms2)+'&cins='+encodeURIComponent(cn2)+'&n=50&sehir=-1';
+  for(let i=0;i<4;i++){
+    try{
+      const r=await fetch(u,{cache:'no-store'});
+      if(!r.ok) return;
+      const s=await r.json();
+      if(seq!==loadSeq) return;
+      if(s && !s.Hata && !s.Hazirlaniyor){ race.Istatistik=s; OPEN_STATS[String(k)]=true; renderKeep(); return; }
+      if(s && s.Hata) return;
+    }catch(e){ return; }
+    await new Promise(function(z){ setTimeout(z,10000); });
+    if(findRace(k)!==race) return;
+  }
+}
+function toggleRace(id){
+  const e=document.getElementById(id+'b');
+  if(!e) return;   // eşzamanlı yeniden çizimle yarışan dokunuş: sessizce geç
+  const acik = e.style.display!=='none';
+  e.style.display = acik ? 'none' : 'block';
+  OPEN_BODIES[id] = !acik;              // seçim yeniden çizimde kaybolmasın
+  if(!acik){
+    const sec=document.getElementById(id);
+    const k=sec?sec.getAttribute('data-kosu'):'';
+    if(k) otoAnaliz(k);
+  }
+}
+
+function fitHeader(){
+  var h=document.querySelector('header');
+  if(h){ document.documentElement.style.setProperty('--hdr', h.offsetHeight+'px'); }
+  // Yapışkan başlık yüksekliğiyle kaydırma boşluğunu eşitle (641px üstünde başlık yapışık).
+  var yapiskan = false;
+  try { yapiskan = window.matchMedia('(min-width:641px)').matches; } catch(e){ yapiskan = (window.innerWidth > 640); }
+  var smh = (yapiskan && h) ? (h.offsetHeight + 12) : 12;
+  document.documentElement.style.setProperty('--smh', smh+'px');
+}
+window.addEventListener('resize', fitHeader);
+window.addEventListener('load', fitHeader);
+
+function render(){
+  renderSub(); renderDateNav(); renderCities(); renderScope(); renderRaceChips(); renderSideJockey();
+  try{ kuponCiz(); }catch(e){}
+  // Kosu altindaki "jokey basarisi" hizli veride bos gelir; bir kez arka planda doldur.
+  setTimeout(function(){ try{ tumJokeyleriDoldur(); }catch(e){} }, 30);
+  requestAnimationFrame(fitHeader);
+  if(!OTO_BASLADI){
+    OTO_BASLADI=true;
+    setTimeout(function(){ try{
+      const sec=document.querySelector('section.race');
+      const k=sec?sec.getAttribute('data-kosu'):'';
+      if(k){ const r=findRace(k); if(r && !r.Secim && !r.__detay) otoAnaliz(k); }
+    }catch(e){} }, 6000);
+  }
+  const gsp=document.getElementById('gunSonucPanel');
+  if(gsp && !gsp.hidden) gunSonucCiz(true);
+  const app=document.getElementById('app');
+  const jb=jokeyBar();
+  const jf=`<div class="jokeyfilter"><input id="jfAra" type="search" placeholder="Jokey yaz → koşular süzülür ve yeşil işaretlenir (M.S.ÇELİK / Mehmet Salih…)" value="${esc(JF_ARA)}" autocomplete="off"><span class="small" id="jfSayi"></span></div>`;
+  if(cityIdx<0){
+    let html=jb+jf; let gi=0;
+    (currentDay().Sehirler||[]).forEach(c=>{
+      if(!c.Kosular||!c.Kosular.length) return;
+      html += `<h2 class="cityhead">${esc(kisaYer(c.Ad))}${c.Yabanci?' <span class="small">(yurt dışı)</span>':''}</h2>`;
+      html += c.Kosular.map(r=>raceCard(r, gi++)).join('');
+    });
+    app.innerHTML = html || '<div class="small mut">Bu tarihte koşu bulunamadı.</div>';
+    baglaJf();
+    return;
+  }
+  const c=currentCity();
+  if(!c){ app.innerHTML='<div class="small mut">Bu tarihte koşu bulunamadı.</div>'; return; }
+  app.innerHTML=jb+jf+((c.Kosular||[]).map((r,i)=>raceCard(r,i)).join('') || '<div class="small mut">Bu şehirde koşu yok.</div>');
+  baglaJf();
+}
+
+let JF_ARA='';
+function jfUygula(){
+  const n=jUp(JF_ARA).replace(/[^A-Z0-9]/g,'');
+  let gor=0, tot=0;
+  document.querySelectorAll('section.race').forEach(function(s){
+    tot++;
+    const ok = !n || (s.getAttribute('data-jk')||'').indexOf(n)>=0;
+    s.style.display = ok ? '' : 'none';
+    if(ok) gor++;
+  });
+  const say=document.getElementById('jfSayi');
+  if(say) say.textContent = n ? (gor+' koşu'+(gor?'':' — eşleşme yok, adı farklı yazılmış olabilir')) : (tot+' koşu');
+}
+function baglaJf(){
+  const inp=document.getElementById('jfAra');
+  if(!inp) return;
+  inp.oninput=function(){ JF_ARA=inp.value; jfUygula(); };
+  jfUygula();
+}
+/* "/" tuşu jokey arama kutusuna odaklar (pro ekran kısayolu). */
+document.addEventListener('keydown',function(e){
+  if(e.key!=='/') return;
+  var tag=String((e.target&&e.target.tagName)||'').toLowerCase();
+  if(tag==='input'||tag==='select'||tag==='textarea') return;
+  var inp=document.getElementById('jfAra');
+  if(inp){ e.preventDefault(); try{ inp.focus(); inp.select(); }catch(_){} }
+});
+
+if (!DATA) {
+  document.getElementById('app').innerHTML = '<div class="small mut" style="padding:24px">Veri gömülü değil. Bu dosya doğrudan (file://) açılmış — uygulamayı <b>calistir.bat</b> ile açın.</div>';
+} else if (DATA.__api__) {
+  const qs = new URLSearchParams(location.search);
+  const iso = qs.get('tarih') || isoFromTR(DATA.Tarih);
+  document.getElementById('app').innerHTML = '<div class="small mut" style="padding:24px">Yükleniyor… TJK verisi çekiliyor (birkaç dakika sürebilir).</div>';
+  renderSub(); renderDateNav();
+  loadDate(iso);
+} else {
+  initFromData();
+  render();
+  // Statik kopya: gömülü/güncel dosya dünden kalmışsa bugünün verisini
+  // arka planda tazele (telefon PWA eski sayfayı önbellekten açarsa düzelsin).
+  try {
+    const qs2 = new URLSearchParams(location.search);
+    const urlTarih = qs2.get('tarih') || '';
+    const mevcut = DATA.TarihISO || isoFromTR(DATA.Tarih || '');
+    const bugun = isoOf(new Date());
+    const pwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    // Paylaşılan/derin tarih bağlantısı: gömülü veri başka gün olsa da istenen günü yükle.
+    if (urlTarih && mevcut && urlTarih !== mevcut && location.protocol !== 'file:') {
+      setTimeout(function(){ loadDate(urlTarih, false, undefined, true); }, 250);
+    } else if (mevcut && mevcut !== bugun && location.protocol !== 'file:' && (!urlTarih || (pwa && urlTarih < bugun))) {
+      setTimeout(function(){ loadDate(bugun, false, undefined, true); }, 250);
+    }
+  } catch(e){}
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') { navigator.serviceWorker.register('sw.js').catch(function(){}); }
+/* Kategori listesini ilk açılışta bir kez çek (eskiden yalnız "Güncelle" düğmesinde). */
+if (location.protocol !== 'file:' && DATA) {
+  try { fetch('/api/kategoriler', { cache:'no-store' }).then(r=>r.json()).then(d=>{ window.KAT_GRUP=(d&&d.Grup)||[]; }).catch(function(){}); } catch(e){}
+}
+/* Gece yarısı devri: uygulama açık kalırsa ertesi gün otomatik bugüne döner.
+   Kullanıcı son 30 dakikada bilinçli bir tarih seçtiyse karışma. */
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden || location.protocol === 'file:' || !DATA) return;
+  if (Date.now() - SON_NAV < 30*60*1000) return;
+  const goster = DATA.TarihISO || isoFromTR(DATA.Tarih || '');
+  const bugun = isoOf(new Date());
+  if (goster && goster !== bugun) {
+    // Bugünün verisi yoksa her sekme dönüşünde tam sayfa tazeleme döngüsü oluşmasın:
+    // aynı güne sessiz deneme en sık 45 dakikada bir (veri gelince 45 dk içinde yakalanır).
+    try {
+      if (window.__SESSIZ_ISO === bugun && Date.now() - (window.__SESSIZ_T || 0) < 45*60*1000) return;
+      window.__SESSIZ_ISO = bugun; window.__SESSIZ_T = Date.now();
+    } catch(e){}
+    loadDate(bugun, false, undefined, true);
+  }
+});
+/* Telefonu çevirince (portrait↔landscape) kart açma/kapama öntanımlısı yeniden değerlendirilsin. */
+try {
+  var mqMobil = window.matchMedia('(max-width:700px)');
+  var mqDinle = mqMobil.addEventListener ? function(f){ mqMobil.addEventListener('change', f); } : function(f){ mqMobil.addListener(f); };
+  mqDinle(function(){ try { renderKeep(); } catch(e){} });
+} catch(e){}
+</script>
+<script>
+/* Logo alani: tikla -> resim sec (localStorage), sag tik -> kaldir.
+   Kendi kopyanda degistirilebilir; odunc kopyada AT_LOGO gomulu + AT_LOGO_KILIT. */
+(function(){
+  var kutu=document.getElementById('logoKutu'), img=document.getElementById('logoImg');
+  var yazi=document.getElementById('logoYazi'), dosya=document.getElementById('logoDosya');
+  if(!kutu||!img||!dosya) return;
+  var varsayilan=img.getAttribute('src')||'';
+  var gomulu=window.AT_LOGO||'', kilit=!!window.AT_LOGO_KILIT;
+  var yedekAdim=0;
+  img.addEventListener('error', function(){
+    // Küçük WebP → büyük WebP → PNG → yer tutucu
+    var s=img.getAttribute('src')||'';
+    if(yedekAdim===0 && /logo-kucuk\.webp/i.test(s)){ yedekAdim=1; img.src='logo.webp'; return; }
+    if(yedekAdim<2 && /\.webp(\?|$)/i.test(s)){ yedekAdim=2; img.src='logo.png'; return; }
+    img.hidden=true; yazi.hidden=false; kutu.style.borderStyle='dashed';
+  });
+  function uygula(src){
+    if(src){ img.src=src; img.hidden=false; yazi.hidden=true; kutu.style.borderStyle='solid'; }
+    else { img.removeAttribute('src'); img.hidden=true; yazi.hidden=false; kutu.style.borderStyle='dashed'; }
+  }
+  var kayitli=null;
+  try{ kayitli=localStorage.getItem('at-logo'); }catch(e){}
+  // Siralama: kilitli kopyada gomulu logo; normalde tarayicida secilen; yoksa varsayilan logo.png
+  uygula(kilit ? (gomulu||varsayilan) : (kayitli||gomulu||varsayilan));
+  if(kilit){ kutu.style.cursor='default'; kutu.removeAttribute('title'); return; }
+  kutu.addEventListener('click', function(){ dosya.click(); });
+  dosya.addEventListener('change', function(){
+    var f=dosya.files&&dosya.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{ localStorage.setItem('at-logo', r.result); }catch(e){}
+      uygula(r.result); dosya.value='';
+    };
+    r.readAsDataURL(f);
+  });
+  kutu.addEventListener('contextmenu', function(e){
+    e.preventDefault();
+    if(confirm('Logoyu kaldırsın mı?')){
+      try{ localStorage.removeItem('at-logo'); }catch(e){}
+      uygula(gomulu);
+    }
+  });
+})();
+</script>
+<script>
+(function(){
+  try{
+    if(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches) return;
+    if(window.navigator.standalone===true) return;
+    try{ if(localStorage.getItem('kurBandKapat')) return; }catch(e){}
+    var pdp=null;
+    window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); pdp=e; kur(); });
+    function kurKapat(d){ try{ localStorage.setItem('kurBandKapat','1'); }catch(e){} if(d&&d.parentNode) d.parentNode.removeChild(d); }
+    function kur(){
+      if(document.getElementById('kurBand')) return;
+      var d=document.createElement('div');
+      d.id='kurBand';
+      d.setAttribute('style','position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:9999;background:#1d2630;border:1px solid #3ecf8e;border-radius:12px;padding:11px 12px;display:flex;gap:10px;align-items:center;font-size:13.5px;color:#e8edf2;box-shadow:0 6px 22px rgba(0,0,0,.5)');
+      var s=document.createElement('span'); s.style.flex='1'; s.textContent='Ana ekrana ekle — tek dokunuşla uygulama gibi açılır.';
+      var b=document.createElement('button'); b.textContent='+ Ana ekran'; b.setAttribute('style','background:#3ecf8e;color:#0f1115;border:0;border-radius:9px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer');
+      var k=document.createElement('button'); k.textContent='✕'; k.setAttribute('style','background:none;border:0;color:#8a97a5;font-size:17px;cursor:pointer;padding:6px 9px');
+      b.onclick=function(){
+        if(pdp){ try{ pdp.prompt(); }catch(e){} }
+        else { alert('Telefon tarayıcısından ekle:\n\nAndroid Chrome: ⋮ menüsü → «Ana ekrana ekle»\niPhone Safari: Paylaş ⬆︎ → «Ana Ekrana Ekle»'); }
+        kurKapat(d);
+      };
+      k.onclick=function(){ kurKapat(d); };
+      d.appendChild(s); d.appendChild(b); d.appendChild(k);
+      document.body.appendChild(d);
+      setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 30000);
+    }
+    setTimeout(function(){ if(!pdp) kur(); }, 4000);
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
