@@ -192,6 +192,9 @@ function Get-EbayiGun([string]$tarih) {
             foreach ($a in @($y)) {
                 $yer = ([string]$a.YER).Trim()
                 if ($yer -match $script:EbYabanci) { continue }
+                # 30.12: Karma = gunun secili kosularinin birlesik bahis programi; ayni kosular
+                # Adana/Antalya veya Istanbul/Sanliurfa altinda zaten var -> kopya eklenmez.
+                if ($yer -match '^Karma') { continue }
                 $f = $null
                 try { $f = ($wc.DownloadString($taban + 'full/' + [string]$a.KEY + '.json') | ConvertFrom-Json) } catch {}
                 if (-not $f -or -not $f.kosular) { continue }
@@ -707,6 +710,14 @@ function Build-StatsData([string]$tip, [string]$grup, [int]$n, [string]$sehir = 
     $cached = $null
     if (Test-Path $file) { try { $cached = ([System.IO.File]::ReadAllText($file, [System.Text.Encoding]::UTF8) | ConvertFrom-Json) } catch {} }
     $cachedValid = ($cached -and -not $cached.Hata -and ($cached.PSObject.Properties.Name -contains 'KadroSayisi') -and [int]$cached.KosuSayisi -gt 0)
+    # 30.12: olumsuz onbellek (.hata) burada da uygulanir; yoksa arka plan iscisi her 3 dk'da
+    # ayni isi yeniden deneyip .hata damgasini ileri yaziyor, toplama.log'u sisiriyordu.
+    $failU = $null
+    try { $failU = Get-StatsFailUntil $file } catch {}
+    if ($failU -and $failU -gt (Get-Date)) {
+        if ($cachedValid) { $cached | Add-Member -NotePropertyName Bayat -NotePropertyValue $true -Force; return $cached }
+        return [pscustomobject]@{ Hata=('TJK yoğun; {0:HH:mm} sonrası yeniden denenecek.' -f $failU); Tip=$tip; Grup=$grup; KosuSayisi=0 }
+    }
     # "2 Yaşlı"/"3 Yaşlı" gibi tek yaş kategorilerinde ortalama yaş kategoriden
     # sapıyorsa dosya eski/yanlış üretilmiştir; yalnız o dosya yenilenir.
     if ($cachedValid -and $grup -match '(\d+)\s*Ya[şs]l[ıi]') {
@@ -1104,6 +1115,18 @@ function Handle-Client($client, $config) {
             $hizli = ($params['hizli'] -eq '1')
             $script:Yabanci = ($params['yabanci'] -eq '1')
             $payload = Build-Payload $tarih $hizli ($params['tazele'] -eq '1')
+            if ($payload -and ($params['tazele'] -eq '1')) {
+                # 30.12: taze veri uretildi -> GitHub yayinini tetikle (fire-and-forget; YAYIN-TETIK
+                # 10 dk'da en fazla bir kez gonderir). Actions cron'u fiilen 7-8 saatte bir dustugu icin
+                # site guncellemesi buna bagli. Runspace-guvenli: WMI Create, Start-Process degil.
+                try {
+                    $yt = Join-Path $script:Root 'YAYIN-TETIK.ps1'
+                    if (Test-Path $yt) {
+                        $icY = ('powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $yt)
+                        [void](Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $icY })
+                    }
+                } catch {}
+            }
             if (-not $payload) {
                 $d = [datetime]::MinValue
                 $isToday = $false
