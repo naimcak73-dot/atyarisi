@@ -387,9 +387,20 @@ function Tazele-Yorum($p) {
     } } }
 }
 
+function Remove-KarmaCity($p) {
+    # 30.12: Karma = birlestirilmis bahis programi; ayni kosular baska sehir altinda zaten var.
+    # TJK yolu eliyordu ama onbellek/ebayi yollarindan sizabiliyordu -> her yolda burada elenir.
+    if (-not $p) { return }
+    try {
+        foreach ($day in @($p.Tarihler)) {
+            if ($day -and $day.Sehirler) { $day.Sehirler = @(@($day.Sehirler) | Where-Object { ([string]$_.Ad) -notmatch '^Karma' }) }
+        }
+        if ($p.Sehirler) { $p.Sehirler = @(@($p.Sehirler) | Where-Object { ([string]$_.Ad) -notmatch '^Karma' }) }
+    } catch {}
+}
 function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
     $p = Build-PayloadIc $tarih $hizli $Zorla
-    if ($p) { try { Merge-EbayiCities $p $tarih | Out-Null } catch {} ; try { Inherit-TamPayload $p $tarih | Out-Null } catch {} ; try { Tazele-Yorum $p } catch {} ; return $p }
+    if ($p) { try { Merge-EbayiCities $p $tarih | Out-Null } catch {} ; try { Inherit-TamPayload $p $tarih | Out-Null } catch {} ; try { Tazele-Yorum $p } catch {} ; try { Remove-KarmaCity $p } catch {} ; return $p }
     # TJK hic veri vermedi: günü tumuyle ebayi'den kur (yaris gunu ekran bos kalmasin).
     try {
         $gun = Get-EbayiGun $tarih
@@ -406,6 +417,7 @@ function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
                     TarihISO = $d.ToString('yyyy-MM-dd', $script:CIV); Hava = ''; Hizli = [bool]$hizli; Sehirler = $sehirler
                 }
                 try { Tazele-Yorum $np } catch {}
+                try { Remove-KarmaCity $np } catch {}
                 return $np
             }
         }
