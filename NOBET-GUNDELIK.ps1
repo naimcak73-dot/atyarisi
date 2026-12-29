@@ -79,4 +79,20 @@ for ($d = 0; $d -le 1; $d++) {
         L ("{0}: HATA {1}" -f $etiket, $_.Exception.Message)
     }
 }
+# 30.12: eski TJK sayfa onbellegini buda (14 gun) + log kirp + yayini tetikle
+try {
+    $ck = Join-Path $dir 'cache'
+    if (Test-Path $ck) {
+        $eskiC = @(Get-ChildItem $ck -File -Filter '*.html' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-14) })
+        if ($eskiC.Count) { $eskiC | Remove-Item -Force -ErrorAction SilentlyContinue; L ("cache: {0} eski sayfa silindi" -f $eskiC.Count) }
+    }
+} catch {}
+try {
+    $tl = Join-Path $dir 'veri\toplama.log'
+    if ((Test-Path $tl) -and ((Get-Item $tl).Length -gt 1048576)) {
+        $ls = @(Get-Content $tl -Encoding UTF8 -ErrorAction SilentlyContinue)
+        if ($ls.Count -gt 3000) { Set-Content -Path $tl -Value $ls[($ls.Count-3000)..($ls.Count-1)] -Encoding utf8; L 'toplama.log kirpildi' }
+    }
+} catch {}
+try { & (Join-Path $dir 'YAYIN-TETIK.ps1') } catch { L ("yayin tetik HATA: " + $_.Exception.Message) }
 L 'nobet bitti'
