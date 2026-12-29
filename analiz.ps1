@@ -31,6 +31,59 @@ $script:Headers   = @{
 $script:LastFetch = [datetime]::MinValue
 $script:FailStreak = @{}
 $script:Blocked = @{}
+# TJK 429 (cok istek) ceza discipline: istekler arasi minimum bosluk + global soguma.
+# Eski 400 ms bosluk + kirilmaz hiz TJK'yi kizistirip IP'mizi saatlerce kilitleyebiliyordu.
+$script:TjkCoolUntil = [datetime]::MinValue
+$script:TjkGapMs      = 1500
+# Ziyaret tarifesi (29.12 kullanici karari): TJK'yi taciz yerine ~35 dakikada bir yokla.
+# Arada her sey disk onbelleginden servis edilir; zamanina sadece yeni ziyeret penceresi
+# (4 dk'lik kisik patika) acilir. 429 gelirse pencere kapanir + 30 dk dinlenilir.
+# Durum veri\tjk-ziyaret.txt'te tutulur -> ikinci sunucu/caliisan da ayni disipline uyar.
+$script:TjkVisitMin = 35
+function Get-TjkZiyaretDosya {
+    $root = if ($script:Root) { $script:Root } else { $PSScriptRoot }
+    Join-Path (Join-Path $root 'veri') 'tjk-ziyaret.txt'
+}
+function Test-TjkZiyaret {
+    # Ziyaret penceresi açıksa/zamanı geldiyse $true (ve gerekirse yeni pencere acar).
+    $f = Get-TjkZiyaretDosya
+    $now = Get-Date
+    $next = [datetime]::MinValue; $win = [datetime]::MinValue
+    try {
+        if (Test-Path $f) {
+            $p = ([IO.File]::ReadAllText($f)).Trim() -split '\|'
+            if ($p.Count -ge 2) {
+                [void][datetime]::TryParseExact($p[0], 's', $script:CIV, 'None', [ref]$next)
+                [void][datetime]::TryParseExact($p[1], 's', $script:CIV, 'None', [ref]$win)
+            }
+        }
+    } catch {}
+    if ($now -lt $win) { return $true }
+    if ($now -ge $next) {
+        $win = $now.AddMinutes(4); $next = $now.AddMinutes($script:TjkVisitMin)
+        try {
+            $tmp = "$f.tmp"
+            [IO.File]::WriteAllText($tmp, $next.ToString('s', $script:CIV) + '|' + $win.ToString('s', $script:CIV))
+            Move-Item -LiteralPath $tmp -Destination $f -Force -ErrorAction Stop
+        } catch {}
+        return $true
+    }
+    return $false
+}
+function Set-TjkZiyaret([bool]$Ac, [int]$DinlenmeDk = 0) {
+    # Ac=true: pencereyi hemen ac (Onar/zorla uretim eliyle tetiklendi).
+    # Ac=false: pencereyi kapat + uzun dinlen (429 cezasi).
+    $f = Get-TjkZiyaretDosya
+    $now = Get-Date
+    $win = $(if ($Ac) { $now.AddMinutes(4) } else { $now })
+    $dl = $(if ($DinlenmeDk -gt 0) { $DinlenmeDk } elseif ($Ac) { $script:TjkVisitMin } else { 30 })
+    $next = $now.AddMinutes($dl)
+    try {
+        $tmp = "$f.tmp"
+        [IO.File]::WriteAllText($tmp, $next.ToString('s', $script:CIV) + '|' + $win.ToString('s', $script:CIV))
+        Move-Item -LiteralPath $tmp -Destination $f -Force -ErrorAction Stop
+    } catch {}
+}
 # AtKosuBilgileri sayfasi basariyla alinan atlar. Bos gecmis ile "sayfa
 # alinamadi" ayrimi icin: jokey-at panelinde "ilk kez biniyor" yalnizca
 # gecmis gercekten okunduysa soylenir.
@@ -100,10 +153,14 @@ function Invoke-Tjk {
     if ($UseCacheOnly) { if ($stale) { return $stale } else { return $null } }
     if (-not $Cat) { try { $Cat = ([uri]$Url).AbsolutePath } catch { $Cat = $Url } }
     if ($script:Blocked.ContainsKey($Cat) -and $script:Blocked[$Cat]) { return $null }
+    # Global soguma penceresi icindeyse TJK'ya hic dokunma; bayat önbellek varsa onu sun.
+    if ((Get-Date) -lt $script:TjkCoolUntil) { if ($stale) { return $stale } else { return $null } }
+    # Ziyaret tarifesi: sirasi gelmeyen canli istek yapilmaz; disk önbellegi aynen sunulur.
+    if (-not (Test-TjkZiyaret)) { if ($stale) { return $stale } else { return $null } }
     for ($i = 1; $i -le $Retries; $i++) {
         try {
             $since = ((Get-Date) - $script:LastFetch).TotalMilliseconds
-            if ($since -lt 400) { Start-Sleep -Milliseconds ([int](400 - $since)) }
+            if ($since -lt $script:TjkGapMs) { Start-Sleep -Milliseconds ([int]($script:TjkGapMs - $since)) }
             $resp = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec $TimeoutSec -Headers $script:Headers
             $script:LastFetch = Get-Date
             $bytes = $resp.RawContentStream.ToArray()
@@ -119,6 +176,16 @@ function Invoke-Tjk {
             $script:FailStreak[$Cat] = 0
             return $text
         } catch {
+            # 429 = "biz seni dinliyoruz": hizli tekrar yasagi uzatir. 2 dakikalik global soguma baslat.
+            $kod = $null
+            try { $kod = [int]$_.Exception.Response.StatusCode } catch {}
+            if ($kod -eq 429) {
+                $script:TjkCoolUntil = (Get-Date).AddMinutes(2)
+                try { Set-TjkZiyaret $false 30 } catch {}
+                Write-Host ("   ! TJK 429 (cok istek) - 2 dk soguma + 30 dk ziyeret yasagi, [{0}]" -f $Cat) -ForegroundColor DarkYellow
+                if ($stale) { return $stale }
+                return $null
+            }
             Write-Host ("   ! istek hatasi ({0}/{1}) [{2}]: {3}" -f $i, $Retries, $Cat, $_.Exception.Message) -ForegroundColor DarkYellow
             Start-Sleep -Milliseconds ([int]([math]::Min(3000, 600 * [math]::Pow(2, $i))))
         }
