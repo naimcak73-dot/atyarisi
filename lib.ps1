@@ -89,15 +89,329 @@ function Tetikle-ArkaTazeleme([string]$tarih, [string]$ek) {
         if ((Test-Path $lock) -and (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalMinutes -lt 4)) { return }
         [System.IO.File]::WriteAllText($lock, (Get-Date).ToString('o'))
         $url = "http://127.0.0.1:$script:Port/api/gun?tarih=" + $d.ToString('dd/MM/yyyy', $script:CIV) + "&hizli=1&tazele=1" + $(if ($ek) { '&yabanci=1' } else { '' })
-        Start-Process powershell -WindowStyle Hidden -ArgumentList @(
-            '-NoProfile', '-Command',
-            "Start-Sleep -Milliseconds 800; try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 '$url' | Out-Null } catch {}"
-        ) | Out-Null
+        # Start-Process runspace icinden asabiliyor (28.12 teshisi): WMI Create aninda doner.
+        $ic = ('powershell.exe -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Milliseconds 800; try {{ Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 ''{0}'' | Out-Null }} catch {{}}"' -f $url)
+        try { [void](Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $ic }) } catch {}
     } catch {}
 }
 
+# ===== ebayi.org oran kaynagi (28.12) =====
+# TJK HTML program sayfasi ganyan/AGF yayinlamiyor (odds hucreleri hep bos).
+# Gunluk-Arastirma'nin guvenilir ucuncu-kaynak ucu ayni oranlari JSON veriyor ve
+# TJK 429 kilidinden bagimsiz. Buradan gunluk cekilip at satirlarina islenir.
+function Get-EbayiOddsMap([string]$tarih) {
+    $inv = $script:CIV
+    $d = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $inv, 'None', [ref]$d)) { return @{} }
+    $iso = $d.ToString('yyyyMMdd', $inv)
+    if (-not $script:EbOddsCache) { $script:EbOddsCache = @{} }
+    $c0 = $script:EbOddsCache[$iso]
+    if ($c0 -and (((Get-Date) - $c0.zaman).TotalMinutes -lt 5)) { return $c0.map }
+    $map = @{}
+    try {
+        $UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36'
+        $wc = New-Object Net.WebClient
+        $wc.Headers.Add('User-Agent', $UA); $wc.Encoding = [Text.Encoding]::UTF8
+        $taban = 'https://ebayi.org/s/d/program/' + $iso + '/'
+        $yarislar = $null
+        try { $yarislar = ($wc.DownloadString($taban + 'yarislar.json') | ConvertFrom-Json) } catch {}
+        if (-not $yarislar) {
+            $taban = 'https://ebayi.org/s/d/sonuclar/' + $iso + '/'
+            try { $yarislar = ($wc.DownloadString($taban + 'yarislar.json') | ConvertFrom-Json) } catch {}
+        }
+        if ($yarislar) {
+            $tr = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+            foreach ($y in @($yarislar)) {
+                $yer = (([string]$y.YER) -replace '\s*\(.*$', '').Trim().ToUpper($tr)
+                $j = $null
+                try { $j = ($wc.DownloadString($taban + 'full/' + [string]$y.KEY + '.json') | ConvertFrom-Json) } catch {}
+                if (-not $j -or -not $j.kosular) { continue }
+                foreach ($k in @($j.kosular)) {
+                    foreach ($h in @($k.atlar)) {
+                        if ($null -eq $h) { continue }
+                        $key = $yer + '|' + ([string]$k.NO).Trim() + '|' + ([string]$h.NO).Trim()
+                        $gny = 0.0; [void][double]::TryParse(([string]$h.GANYAN).Replace(',', '.'), [Globalization.NumberStyles]::Any, $inv, [ref]$gny)
+                        $agf = 0.0; [void][double]::TryParse(([string]$h.AGF1).Replace(',', '.'), [Globalization.NumberStyles]::Any, $inv, [ref]$agf)
+                        if ($gny -gt 0 -or $agf -gt 0) { $map[$key] = @{ g = $gny; a = $agf } }
+                    }
+                }
+                Start-Sleep -Milliseconds 250
+            }
+        }
+    } catch {}
+    $script:EbOddsCache[$iso] = @{ zaman = (Get-Date); map = $map }
+    return $map
+}
+function Merge-EbayiOdds($g, [string]$tarih) {
+    $map = Get-EbayiOddsMap $tarih
+    if (-not $map -or $map.Count -eq 0) { return $false }
+    $tr = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+    $dolgu = 0
+    foreach ($c in @($g.Sehirler)) {
+        $yer = (([string]$c.Ad) -replace '\s*\(.*$', '').Trim().ToUpper($tr)
+        foreach ($r in @($c.Kosular)) {
+            $oner = $yer + '|' + ([string]$r.KosuNo).Trim() + '|'
+            foreach ($h in @($r.Atlar)) {
+                $v = $map[$oner + ([string]$h.Sira).Trim()]
+                if ($v) {
+                    if ($v.a -gt 0) { $h.AgfPct = [math]::Round([double]$v.a, 2) }
+                    if ($v.g -gt 0) { $h.Gny = ([string]$v.g).Replace(',', '.') }
+                    $dolgu++
+                }
+            }
+            $i = 0
+            foreach ($h in @($r.Atlar | Sort-Object { if ($null -ne $_.AgfPct) { [double]$_.AgfPct } else { -1 } } -Descending)) {
+                if ($null -ne $h.AgfPct -and [double]$h.AgfPct -gt 0) { $i++; $h.AgfRank = $i }
+            }
+        }
+    }
+    return ($dolgu -gt 0)
+}
+
+# ebayi gunluk program onbellegi (gun bazli, 5 dk) + disisa kapali filtre
+$script:EbYabanci = 'Fransa|Ingiltere|İngiltere|Birleşik Krallık|Birlesik Krallik|ABD|Almanya|İtalya|Italya|Japonya|Avustralya|Kanada|Arjantin|Brezilya|Dubai|Katar|Suudi|Hong Kong|Singapur|Irlanda|İrlanda|Şili|Sili|Concepcion|Kempton|Wolverhampton|Lyon|Guney Afrika|Afrika|Kenilworth|Fairview|Palermo|Santiago|Philadelphia|Mahoning|Turf|Delta|Gavea|Pornichet|La Baul'
+function Get-EbayiGun([string]$tarih) {
+    $inv = $script:CIV
+    $d = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $inv, 'None', [ref]$d)) { return $null }
+    $iso = $d.ToString('yyyyMMdd', $inv)
+    if (-not $script:EbGunCache) { $script:EbGunCache = @{} }
+    $c0 = $script:EbGunCache[$iso]
+    if ($c0 -and (((Get-Date) - $c0.zaman).TotalMinutes -lt 5)) { return $c0.data }
+    $data = $null
+    try {
+        $UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36'
+        $wc = New-Object Net.WebClient
+        $wc.Headers.Add('User-Agent', $UA); $wc.Encoding = [Text.Encoding]::UTF8
+        $taban = 'https://ebayi.org/s/d/program/' + $iso + '/'
+        $y = $null
+        try { $y = ($wc.DownloadString($taban + 'yarislar.json') | ConvertFrom-Json) } catch {}
+        if (-not $y) { $taban = 'https://ebayi.org/s/d/sonuclar/' + $iso + '/'; try { $y = ($wc.DownloadString($taban + 'yarislar.json') | ConvertFrom-Json) } catch {} }
+        if ($y) {
+            $sehirler = @()
+            foreach ($a in @($y)) {
+                $yer = ([string]$a.YER).Trim()
+                if ($yer -match $script:EbYabanci) { continue }
+                $f = $null
+                try { $f = ($wc.DownloadString($taban + 'full/' + [string]$a.KEY + '.json') | ConvertFrom-Json) } catch {}
+                if (-not $f -or -not $f.kosular) { continue }
+                $sehirler += [pscustomobject]@{ Ad = $yer; Key = [string]$a.KEY; Kosular = @($f.kosular) }
+                Start-Sleep -Milliseconds 250
+            }
+            $data = @{ iso = $iso; sehirler = $sehirler }
+        }
+    } catch {}
+    $script:EbGunCache[$iso] = @{ zaman = (Get-Date); data = $data }
+    return $data
+}
+function Get-TjkSehirId([string]$ad) {
+    # ebayi'den gelen şehre TJK'nın GERÇEK SehirId'sini bul (jokey tablosu ve bağlantılar için).
+    # Kaynak: arşivdeki gun-*.json şehir kayıtları (Antalya=10, Karma=17 vb.).
+    if (-not $script:TjkSehirIdMap) {
+        $m = @{}
+        $tr = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+        try {
+            $files = @(Get-ChildItem (Join-Path $script:Root 'veri') 'gun-*.json' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 40)
+            foreach ($f in $files) {
+                try {
+                    $j = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8) | ConvertFrom-Json
+                    foreach ($dd in @($j.Tarihler)) { foreach ($s in @($dd.Sehirler)) {
+                        $k = (([string]$s.Ad) -replace '\s*\(.*$', '').Trim().ToUpper($tr)
+                        if ($k -and $s.SehirId -and -not $m.ContainsKey($k)) { $m[$k] = [int]$s.SehirId }
+                    } }
+                } catch {}
+                if ($m.Count -ge 30) { break }
+            }
+        } catch {}
+        $script:TjkSehirIdMap = $m
+    }
+    $tr = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+    $k = (([string]$ad) -replace '\s*\(.*$', '').Trim().ToUpper($tr)
+    if ($script:TjkSehirIdMap.ContainsKey($k)) { return $script:TjkSehirIdMap[$k] }
+    return $null
+}
+function New-EbayiSehir($ebSehir) {
+    $tr = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+    $sayi = { param($x) $v = 0.0; [void][double]::TryParse(([string]$x).Replace(',', '.'), [Globalization.NumberStyles]::Any, [Globalization.CultureInfo]::InvariantCulture, [ref]$v); $v }
+    # Gerçek TJK şehir kimliğini kullan; yoksa negatif sentetik kimlik (çakışmaz).
+    $sid = $null
+    try { $sid = Get-TjkSehirId $ebSehir.Ad } catch {}
+    $idNeg = 0
+    if ($sid) { $idNeg = [int]$sid } else { $idNeg = -1 * (([Math]::Abs(([string]$ebSehir.Key).GetHashCode()) % 90000) + 1000) }
+    $kosular = @()
+    foreach ($k in @($ebSehir.Kosular)) {
+        $atlar = @()
+        foreach ($h in @($k.atlar)) {
+            if ($null -eq $h) { continue }
+            if ($h.KOSMAZ -eq $true) { continue }
+            $no = $null; if (-not [int]::TryParse(([string]$h.NO).Trim(), [ref]$no)) { continue }
+            $ab = (([string]$h.ANNEBABA) -replace '\+', ' ') -split '\s*[–\-]\s*'
+            $yn = $null; $yasS = (([string]$h.YAS) -replace '\D.*$', ''); [void][int]::TryParse($yasS, [ref]$yn)
+            $atlar += [pscustomobject]@{
+                Sira = $no; AtId = [string]$h.KOD; At = ([string]$h.AD).Trim()
+                Yas = $(if ($yn) { "$($yn)y" } else { ([string]$h.YAS) }); YasRakam = $yn
+                Kilo = (& $sayi $h.KILO); KiloText = ([string]$h.KILO)
+                Baba = $(if ($ab.Count -gt 0) { $ab[0].Trim() } else { '' }); Anne = $(if ($ab.Count -gt 1) { $ab[1].Trim() } else { '' }); KisrakBaba = ''
+                JokeyId = [string]$h.JOKEYKODU; Jokey = ([string]$h.JOKEYADI).Trim(); JokeyTam = ([string]$h.JOKEYADI).Trim()
+                St = ''; HP = (& $sayi $h.HANDIKAP)
+                AgfRank = $null; AgfPct = $(if ((& $sayi $h.AGF1) -gt 0) { [math]::Round((& $sayi $h.AGF1), 2) } else { $null })
+                Gny = $(if ((& $sayi $h.GANYAN) -gt 0) { (([string]$h.GANYAN).Replace(',', '.')) } else { '' })
+                Form = (([string]$h.SON6) -replace '\s', ''); Derece = ''
+            }
+        }
+        if ($atlar.Count -eq 0) { continue }
+        $i = 0
+        foreach ($h in @($atlar | Sort-Object { if ($null -ne $_.AgfPct) { $_.AgfPct } else { -1 } } -Descending)) {
+            if ($null -ne $h.AgfPct -and $h.AgfPct -gt 0) { $i++; $h.AgfRank = $i }
+        }
+        $no2 = $null; [void][int]::TryParse(([string]$k.NO).Trim(), [ref]$no2)
+        $kosular += [pscustomobject]@{
+            KosuKodu = ('EBK' + $idNeg + 'K' + ([string]$k.NO).Trim())
+            SehirId = $idNeg; Sehir = $ebSehir.Ad; Cinsiyet = ([string]$k.CINSIYET); CinsiyetId = $(if (([string]$k.CINSIYET) -match '(?i)dişi|disi') { '2' } else { '1' })
+            KosuNo = $(if ($no2) { $no2 } else { ([string]$k.NO) }); Saat = (([string]$k.SAAT).Trim() -replace ':', '.')
+            Tip = ([string]$k.CINSDETAY_TR).Trim(); Grup = ([string]$k.GRUP_TR).Trim()
+            Mesafe = $(if ($k.MESAFE) { ([string]$k.MESAFE) } else { '' }); Pist = $(if ($k.PISTADI_TR) { ([string]$k.PISTADI_TR).Trim() } else { ([string]$k.PIST).Trim() })
+            Atlar = $atlar
+            JokeySira = @(); Yuzey = @(); IkiliGecme = $null; JokeyAt = @(); Idman = @(); Secim = $null; BabaKarnesi = @{}
+            Form = ''; Konsensus = $null; Istatistik = $null; Yorum = ''; ProgramYorum = [pscustomobject]@{ Metin = 'Program ebayi beslemesinden tamamlandi; TJK acilinca tam analiz de eklenir.' }; GenisYorum = ''
+        }
+    }
+    # Jokey başarısı: TJK hipodrom jokey tablosundan (Invoke-Tjk önbellekli; 429'da boş kalır,
+    # tablo satırı bulunamayan jokey null alanlı satır olarak listelenir).
+    $winsMap = @{}
+    if ($sid -and $kosular.Count) {
+        try { $winsMap = Get-JockeyWinsMap $kosular ([string]$idNeg) ((Get-Date).Year.ToString()) @{} } catch {}
+        # Yalniz basari rakamlariyla doldur: tablo alinamadiysa bos birak ki
+        # tarayici yarismayi acinca kendi yedek yukleyicisi tekrar denesin.
+        if ($winsMap.Count) { foreach ($r in $kosular) { try { $r.JokeySira = @(Rank-FromMap $r.Atlar $winsMap) } catch {} } }
+    }
+    # Kategori istatistiği (favori kazanma / HP bantları) yerel arşivden; yoksa kuyruğa yaz.
+    $stHat = @{}
+    foreach ($r in $kosular) {
+        $ck = ([string]$r.Tip) + '|' + ([string]$r.Grup)
+        if (-not $stHat.ContainsKey($ck)) {
+            $st = $null
+            try {
+                $sf = Get-StatsFile ([string]$r.Tip) ([string]$r.Grup) 50 '-1'
+                $st = Get-StatsCache $sf
+                if (-not $st) { Add-StatsQueue ([string]$r.Tip) 50 '-1' ([string]$r.Grup) }
+            } catch {}
+            $stHat[$ck] = $st
+        }
+        $st = $stHat[$ck]
+        if ($st) {
+            $r.Istatistik = $st
+            try { $r.Yorum = Build-Verdict $r $st $null } catch {}
+        }
+    }
+    $sehirJk = @()
+    if ($sid -and $winsMap.Count) { try { $sehirJk = @(City-JockeyRank $kosular $winsMap) } catch {} }
+    return [pscustomobject]@{ SehirId = $idNeg; Ad = $ebSehir.Ad; Yabanci = $false; JokeySira = $sehirJk; Kosular = $kosular }
+}
+function Merge-EbayiCities($p, [string]$tarih) {
+    if (-not $p) { return $false }
+    $inv = $script:CIV
+    $d = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $inv, 'None', [ref]$d)) { return $false }
+    $gun = Get-EbayiGun $tarih
+    if (-not $gun -or -not $gun.sehirler -or $gun.sehirler.Count -eq 0) { return $false }
+    $tr = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
+    $norm = { param($s) (([string]$s) -replace '\s*\(.*$', '').Trim().ToUpper($tr) }
+    $days = @($p.Tarihler)
+    if (-not $days -or -not $days[0]) { return $false }
+    $day = $days[0]
+    $eksik = @()
+    foreach ($eb in @($gun.sehirler)) {
+        $pe = & $norm $eb.Ad
+        $var = @($day.Sehirler | Where-Object { (& $norm $_.Ad) -eq $pe }).Count -gt 0
+        if (-not $var) { $eksik += (New-EbayiSehir $eb) }
+    }
+    if ($eksik.Count) {
+        $day.Sehirler = @(@($day.Sehirler) + $eksik)
+        try { $p.Sehirler = @($day.Sehirler) } catch {}
+    }
+    return ($eksik.Count -gt 0)
+}
+
+function Inherit-TamPayload($p, [string]$tarih) {
+    # Hizli paket, aynı günün TAM paketinden (veri\gun-YYYYMMDD.json) açıklama alanlarını devralır:
+    # İstatistik/JokeySira/Yorum/GenisYorum hizli modda hiç üretilmiyor; tam paket bir kez üretildiğinde
+    # artık her hizli sunumda açıklamalar da gelir (TJK'ya ek istek yok, salt dosya okuma).
+    if (-not $p) { return $false }
+    $d = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$d)) { return $false }
+    $f = Join-Path (Join-Path $script:Root 'veri') ('gun-' + $d.ToString('yyyyMMdd', $script:CIV) + '.json')
+    if (-not (Test-Path $f)) { return $false }
+    $t = $null
+    try { $t = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { return $false }
+    $idx = @{}
+    foreach ($dd in @($t.Tarihler)) { foreach ($s in @($dd.Sehirler)) { foreach ($r in @($s.Kosular)) {
+        if ($r.KosuKodu -and -not $idx.ContainsKey([string]$r.KosuKodu)) { $idx[[string]$r.KosuKodu] = $r }
+    } } }
+    $dolgu = 0
+    $us = { param($v) if ($null -eq $v) { return $false }
+        if ($v.PSObject -and ($v.PSObject.Properties.Name -contains 'Hata') -and $v.Hata) { return $false }
+        return $true }
+    foreach ($dd in @($p.Tarihler)) { foreach ($s in @($dd.Sehirler)) { foreach ($r in @($s.Kosular)) {
+        if (-not $r.KosuKodu -or -not $idx.ContainsKey([string]$r.KosuKodu)) { continue }
+        $eski = $idx[[string]$r.KosuKodu]
+        foreach ($fld in 'Istatistik', 'GenisYorum', 'JokeySira', 'Yuzey', 'IkiliGecme', 'JokeyAt', 'Idman', 'Secim', 'BabaKarnesi', 'Konsensus') {
+            $cur = $r.$fld
+            $bos = ($null -eq $cur) -or (@($cur).Count -eq 0) -or (($cur -is [string]) -and [string]::IsNullOrWhiteSpace($cur)) -or ($fld -eq 'Istatistik' -and -not (& $us $cur))
+            if ($bos -and (& $us $eski.$fld)) {
+                try { $r.$fld = $eski.$fld; $dolgu++ } catch {}
+            }
+        }
+        if ((-not $r.Yorum -or ([string]$r.Yorum.Baslik) -eq 'İstatistik yok') -and (& $us $eski.Yorum) -and (& $us $eski.Istatistik)) { try { $r.Yorum = $eski.Yorum; $dolgu++ } catch {} }
+    } } }
+    return ($dolgu -gt 0)
+}
+
+function Tazele-Yorum($p) {
+    # Koşunun istatistiği yoksa/bozuksa yerel arşivden asıl dosyayı bağlar, sonra yorumu tazeler.
+    # (16:23 gibi TJK yoğun saatlerde payload'a 'Veri alınamadı' objesi gömülebiliyordu.)
+    if (-not $p) { return }
+    foreach ($dd in @($p.Tarihler)) { foreach ($s in @($dd.Sehirler)) { foreach ($r in @($s.Kosular)) {
+        $st = $r.Istatistik
+        if (-not $st -or $st.Hata) {
+            $st2 = $null
+            try { $st2 = Get-StatsCache (Get-StatsFile ([string]$r.Tip) ([string]$r.Grup) 50 '-1') } catch {}
+            if ($st2) { $st = $st2; try { $r.Istatistik = $st2 } catch {} }
+        }
+        if ($st -and -not $st.Hata -and ((-not $r.Yorum) -or (([string]$r.Yorum.Baslik) -eq 'İstatistik yok'))) {
+            try { $r.Yorum = Build-Verdict $r $st $null } catch {}
+        }
+    } } }
+}
+
 function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
+    $p = Build-PayloadIc $tarih $hizli $Zorla
+    if ($p) { try { Merge-EbayiCities $p $tarih | Out-Null } catch {} ; try { Inherit-TamPayload $p $tarih | Out-Null } catch {} ; try { Tazele-Yorum $p } catch {} ; return $p }
+    # TJK hic veri vermedi: günü tumuyle ebayi'den kur (yaris gunu ekran bos kalmasin).
+    try {
+        $gun = Get-EbayiGun $tarih
+        if ($gun -and $gun.sehirler.Count) {
+            $sehirler = @($gun.sehirler | ForEach-Object { New-EbayiSehir $_ }) | Where-Object { $_ }
+            $sehirler = @($sehirler | Where-Object { @($_.Kosular).Count -gt 0 })
+            if ($sehirler.Count) {
+                $d = [datetime]::MinValue
+                [void][datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$d)
+                $day = [pscustomobject]@{ Tarih = $tarih; TarihISO = $d.ToString('yyyy-MM-dd', $script:CIV); Sehirler = $sehirler }
+                $np = [pscustomobject]@{
+                    __api__ = $false; Uretim = [DateTime]::UtcNow.AddHours(3).ToString('dd.MM.yyyy HH:mm')
+                    Donem = (Get-Date).Year.ToString(); Tarihler = @($day); Tarih = $tarih
+                    TarihISO = $d.ToString('yyyy-MM-dd', $script:CIV); Hava = ''; Hizli = [bool]$hizli; Sehirler = $sehirler
+                }
+                try { Tazele-Yorum $np } catch {}
+                return $np
+            }
+        }
+    } catch {}
+    return $null
+}
+function Build-PayloadIc([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
     $script:Hizli = [bool]$hizli
+    if ($Zorla) { try { Set-TjkZiyaret $true } catch {} }  # Onar/tazele: ziyaret tarifesi askiya alinir
     $ek = if ($script:Yabanci) { '-yd' } else { '' }
     $cf = Get-PayloadCacheFile $tarih $ek
     $d = [datetime]::MinValue
@@ -134,7 +448,9 @@ function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
     }
 
     $okumaDosya = if ($hizli) { $cfH } else { $cf }
-    if ($okumaDosya -and (& $tazeMi $okumaDosya)) {
+    # 29.12: tazele=1 (Onar/Guncelle) taze onbellegi de YOK SAYAR — eksik/sehir
+    # yarim uretilmis bir dosya 15 dk boyunca degistirilemiyordu.
+    if (-not $Zorla -and $okumaDosya -and (& $tazeMi $okumaDosya)) {
         try {
             $c = Read-PayloadCache $okumaDosya 'Önbellekten gösteriliyor (son 15 dk).'
             if ($c) { return $c }
@@ -170,8 +486,9 @@ function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
             }
         }
     }
-    # TJK kapali isaretli: agi hic denemeden onbellegi ver (aninda)
-    if (Test-TjkDownMark) {
+    # TJK kapali isaretli: agi hic denemeden onbellegi ver (aninda).
+    # tazele=1 kullanici bilinctli istek -> isareti yok sayip bir kez dener (29.12).
+    if (-not $Zorla -and (Test-TjkDownMark)) {
         $c = Read-PayloadCache $cf
         if ($c) { return $c }
     }
@@ -184,7 +501,8 @@ function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
     if ($mtx) { try { $mtxSahip = $mtx.WaitOne([timespan]::FromMinutes(15)) } catch { $mtxSahip = $false } }
     try {
         # Beklerken başka runspace üretmiş olabilir: tazeliği yeniden kontrol et.
-        if ($okumaDosya -and (& $tazeMi $okumaDosya)) {
+        # (tazele=1'de bu da yok sayılır — 29.12)
+        if (-not $Zorla -and $okumaDosya -and (& $tazeMi $okumaDosya)) {
             $c = Read-PayloadCache $okumaDosya 'Önbellekten gösteriliyor (son 15 dk).'
             if ($c) { return $c }
         }
@@ -196,6 +514,8 @@ function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
             return $null
         }
         Set-TjkDownMark $false
+        # Oranlar TJK sayfalarinda yok: ebayi.org'dan ayni gunun ganyan+AGF'si islenir (28.12).
+        try { Merge-EbayiOdds $g $tarih | Out-Null } catch {}
         $d = [datetime]::MinValue
         try { [void][datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$d) } catch {}
         $iso = if ($d -ne [datetime]::MinValue) { $d.ToString('yyyy-MM-dd', $script:CIV) } else { '' }
@@ -356,7 +676,9 @@ function Add-StatsQueue([string]$tip, [int]$n, [string]$sehir, [string]$grup = '
         if (Test-Path $lock) { try { $son = (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalSeconds -lt 120) } catch {} }
         if (-not $son) {
             try { [IO.File]::WriteAllText($lock, (Get-Date).ToString('s')) } catch {}
-            try { Start-Process powershell -ArgumentList '-NoProfile', '-File', (Join-Path $script:Root 'istatistik-doldur.ps1'), '-Adet', '6' -WindowStyle Hidden | Out-Null } catch {}
+            # runspace-guvenli spawn (bkz. Tetikle-ArkaTazeleme notu, 28.12)
+            $icD = ('powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Adet 6' -f (Join-Path $script:Root 'istatistik-doldur.ps1'))
+            try { [void](Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $icD }) } catch {}
         }
     } catch {}
 }
@@ -795,6 +1117,39 @@ function Handle-Client($client, $config) {
             if (-not $payload) { $payload = Get-LatestPayloadCache }
             if (-not $payload) { Send-Response $stream 503 'application/json' '{"error":"veri alinamadi"}' }
             else { Send-Response $stream 200 'application/json' (To-JsonSafe $payload) }
+        } elseif ($path -eq '/api/tamir') {
+            # SAYFA USTU TAMIR DUGMESI: bayat engelleri temizle + bugun/yarin icin
+            # ayrik gizli sureclerle nazik tazeleme tetikle (ayni mutex/soğuma korunur).
+            $tLog = { param($m) try { [IO.File]::AppendAllText((Join-Path $script:Root 'veri\tamir-debug.log'), ((Get-Date).ToString('s') + ' ' + $m + "`n")) } catch {} }
+            & $tLog 'DAL: giris'
+            $rapor = @()
+            try {
+                $vk = Join-Path $script:Root 'veri'
+                $kp = Join-Path $vk 'tjk-kapali.txt'
+                if (Test-Path $kp) { Remove-Item $kp -Force -ErrorAction SilentlyContinue; $rapor += 'tjk-kapali silindi' }
+                foreach ($lk in @(Get-ChildItem (Join-Path $vk 'onbellek') -Filter '*.lock' -File -ErrorAction SilentlyContinue)) {
+                    try { if (((Get-Date) - $lk.LastWriteTime).TotalMinutes -gt 4) { Remove-Item $lk.FullName -Force -ErrorAction SilentlyContinue; $rapor += 'kilit temizlendi' } } catch {}
+                }
+                $htAd = 0
+                foreach ($ht in @(Get-ChildItem $vk -Filter '*.hata' -File -ErrorAction SilentlyContinue)) {
+                    try { Remove-Item $ht.FullName -Force -ErrorAction SilentlyContinue; $htAd++ } catch {}
+                }
+                if ($htAd) { $rapor += ("{0} hata isareti silindi" -f $htAd) }
+                $pNow = $script:Port
+                $tBugun = (Get-Date).ToString('dd/MM/yyyy', $script:CIV)
+                $tYarin = (Get-Date).AddDays(1).ToString('dd/MM/yyyy', $script:CIV)
+                $uB = 'http://127.0.0.1:' + $pNow + '/api/gun?tarih=' + [uri]::EscapeDataString($tBugun) + '&hizli=1&tazele=1'
+                $uY = 'http://127.0.0.1:' + $pNow + '/api/gun?tarih=' + [uri]::EscapeDataString($tYarin) + '&hizli=1&tazele=1'
+                # TEK ayrik surec: Start-Process runspace icinden asiliyordu (28.12);
+                # WMI Create dogru-durumlu ve aninda doner.
+                $ic = ('powershell.exe -NoProfile -WindowStyle Hidden -Command "try {{ Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 ''{0}'' | Out-Null }} catch {{}}; Start-Sleep -Seconds 3; try {{ Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 ''{1}'' | Out-Null }} catch {{}}"' -f $uB, $uY)
+                try { [void](Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $ic }) } catch { & $tLog ('WMI hata: ' + $_.Exception.Message) }
+                & $tLog 'DAL: tazeleyici dogdu'
+                $rapor += 'bugun+yarin tazeleniyor'
+            } catch { $rapor += ('hata: ' + $_.Exception.Message) }
+            & $tLog ('DAL: gonderiliyor rapor=' + ($rapor -join '|'))
+            Send-Response $stream 200 'application/json' (([pscustomobject]@{ ok = $true; rapor = $rapor } | ConvertTo-Json -Compress))
+            & $tLog 'DAL: gonderildi'
         } elseif ($path -eq '/api/analiz') {
             $tarih = Resolve-Tarih $params['tarih']
             # Kosu ayrintisi diskte onbelleklenir: gecmis kosular sabittir (7 gun),
