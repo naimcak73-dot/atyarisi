@@ -77,6 +77,15 @@ $tarih = $bugun.ToString('dd/MM/yyyy', $script:CIV)
 # hizli=$true: gun verisi ~4 sn (tam veri TJK'da dakikalarca suruyor ve is akisini
 # 45 dk sinirina yaklastiriyordu). Jokey sirasi ve detaylar istemci tarafinda
 # /api/jokeyler + analiz dosyalarindan tamamlanir.
+# 30.12: depoda checked-out veri\gun-YYYYMMDD.json (dunun "yarin" kopyasi) TJK 429'unda
+# Build-PayloadIc tarafindan geri donsuyordu: eski Uretim damgasi + Karma kopyalari.
+# Kosucuda bugunun onbellek dosyalari silinir ki taze TJK/ebayi denemesi yapilsin.
+try {
+    $isoBug = $bugun.ToString('yyyyMMdd')
+    foreach ($esk in @((Join-Path $yerelVeri ('gun-' + $isoBug + '.json')), (Join-Path (Join-Path $yerelVeri 'onbellek') ('hizli-' + $isoBug + '.json')))) {
+        if ($esk -and (Test-Path $esk)) { Remove-Item $esk -Force -ErrorAction SilentlyContinue; Log ("bayat onbellek silindi: " + (Split-Path -Leaf $esk)) }
+    }
+} catch {}
 $payload = Build-Payload $tarih $true
 if ($payload -and (BosPayload $payload)) { Log "gun verisi BOS iskelet (TJK 429/bakim?) - bos veri YAZILMAYACAK, depodaki saglam kopya korunacak"; $payload = $null }
 if (-not $payload) { Log "gun verisi alinamadi"; }
