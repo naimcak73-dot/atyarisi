@@ -325,13 +325,13 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
         </div>
         <div style="display:flex;gap:8px">
           <button class="themetog" id="yenile" onclick="guncelle()">⟳ Güncelle</button>
+          <button class="themetog" id="tamirBtn" onclick="tamirEt()" title="Veri boş veya takıldıysa: bayat engelleri temizler, TJK'yı nazikçe yoklar, bugünün+yarının verisini yeniden üretir">🔧 Onar</button>
           <button class="themetog" id="themetog" onclick="toggleTheme()">Tema</button>
         </div>
       </div>
       <div class="sub" id="sub"></div>
       <div class="hlinks">
         <a href="turler.html">Koşu türleri</a>
-        <a href="jokeyler.html">Jokey başarısı</a>
         <a href="jokey-matris.html">Jokey × Hipodrom</a>
         <button id="kuponBtn" type="button" onclick="kuponAc()" title="Günün koşularından altılı kuponu ve en güvenilir 2 tek atağı hazırlar">Altılı &amp; tek</button>
         <button id="gunSonucBtn" type="button" onclick="gunSonucCiz()">Günün sonuçları</button>
@@ -376,7 +376,7 @@ aside::-webkit-scrollbar-thumb{background:#9aa7b4;border-radius:5px;border:1px s
 </div>
 
 <footer>
-  <a href="turler.html">Koşu türleri istatistiği</a> · <a href="jokeyler.html">Jokey başarısı</a> · <a href="performans.html">Performans &amp; kupon takibi</a><br>
+  <a href="turler.html">Koşu türleri istatistiği</a> · <a href="performans.html">Performans &amp; kupon takibi</a><br>
   Veri kaynağı: Türkiye Jokey Kulübü (TJK). Bu rapor yalnızca bilgilendirme amaçlıdır; kazanç garantisi vermez. 18+
 </footer>
 
@@ -513,6 +513,7 @@ function loadDate(iso, push, yabanciOverride, sessiz, force){
       if (seq !== loadSeq) return;          // daha yeni bir istek başladı: bunun sonucu yok sayılır
       loadInFlight = false;
       DATA=p; initFromData();
+      kayitYaz(p);   // başarılı yükleme: bugünün kaydını telefon kasasına koy
       // Yeni gün: konumsal kimlikli durumları sıfırla (r0..rN başka koşulara denk gelir)
       OPEN_BODIES={}; KUPON_NS={}; TUR_CACHE_BOSALT(); TUR_STATE_BOSALT();
       render(); hideBanner();
@@ -566,6 +567,18 @@ function loadDate(iso, push, yabanciOverride, sessiz, force){
         return;
       }
       const msg = (e && e.name === 'AbortError') ? 'zaman aşımı' : ((e && e.message) ? e.message : 'hata');
+      // Yayına ulaşılamadı: son çare telefonun kendi kasası (SON KAYIT).
+      const snap = kayitOku(iso);
+      if (snap) {
+        DATA=snap; initFromData(); OPEN_BODIES={}; KUPON_NS={}; render();
+        lastGoodIso = snap.TarihISO || iso;
+        const bs=ensureBanner(); bs.className='loadbanner';
+        bs.innerHTML='<b>📦 Son kayıttan</b> — yayın şu an erişilemiyor ('+esc(msg)+'); telefondaki en son <b>'+esc(snap.Tarih||iso)+'</b> kaydı (üretim: '+esc(snap.Uretim||'?')+') gösteriliyor.'+
+          ' <button onclick="loadDate(\''+iso+'\')">Tekrar dene</button> <button aria-label="Kapat" onclick="hideBanner()">✕</button>';
+        if (bannerTimer) clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(hideBanner, 9000);
+        return;
+      }
       const shown = (DATA && DATA.Tarih) ? DATA.Tarih : '';
       // Geçmiş gün yayında yoksa kırmızı hata değil, bilgi bandı göster.
       const bb = ensureBanner();
@@ -580,6 +593,23 @@ function loadDate(iso, push, yabanciOverride, sessiz, force){
     });
 }
 function navToDate(iso){ loadDate(iso); }
+// --- SON KAYIT (localStorage anlık) ---
+// Yayın sunucusu da aksayabilir (CDN gecikmesi, yarım yükleme, uçak modu).
+// Her başarılı yüklemede o günün verisini telefondaki küçük kasaya yazarız;
+// erişim kesilirse uygulama son kaydını kendi belleğinden açar.
+const KAYIT_ON='kn-gun-';
+function kayitYaz(p){
+  try{
+    if(!p||!p.TarihISO||!(p.Sehirler||[]).length) return;
+    if(JSON.stringify(p).length>4000000) return;    // 4 MB üstü kayıt denemesi kotayı patlatır
+    localStorage.setItem(KAYIT_ON+p.TarihISO, JSON.stringify(p));
+    const gunler=Object.keys(localStorage).filter(x=>/^kn-gun-\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+    for(let i=0;i<gunler.length-8;i++){ try{ localStorage.removeItem(gunler[i]); }catch(e){} }
+  }catch(e){}
+}
+function kayitOku(iso){
+  try{ const s=localStorage.getItem(KAYIT_ON+iso); if(!s) return null; const p=JSON.parse(s); return (p&&p.TarihISO)?p:null; }catch(e){ return null; }
+}
 function guncelle(){
   if (location.protocol === 'file:' || !DATA) { location.reload(); return; }
   // Görüntülenen tarihi tazele; kullanıcıyı bugüne ışınlama. "Güncelle" bilerek
@@ -587,6 +617,44 @@ function guncelle(){
   loadDate(DATA.TarihISO || isoOf(new Date()), false, undefined, false, true);
   fetch('/api/kategoriler').then(r=>r.json()).then(d=>{ window.KAT_GRUP=(d&&d.Grup)||[]; }).catch(()=>{});
   try { window.scrollTo(0,0); } catch(e){}
+}
+// TAMIR: sunucudaki /api/tamir bayat engelleri (tjk-kapali, kilit, .hata) temizler ve
+// bugun+yarin icin nazik tazeleme baslatir. Biz 25 sn'de bir tazelik damgasini yoklariz;
+// veri yenilenince kendiliginden yukseltiriz. TJK kapaliysa 5 dk sonra vazgecip soyler.
+async function tamirEt(){
+  const b=document.getElementById('tamirBtn'); if(!b||b.dataset.busy) return;
+  b.dataset.busy='1'; b.disabled=true;
+  const eski='🔧 Onar'; b.textContent='🔧 Tamir ediliyor…';
+  const bits=()=>{ b.disabled=false; b.textContent=eski; delete b.dataset.busy; };
+  const eskih=(DATA&&DATA.Uretim)||'';
+  // STATIK YAYIN (GitHub/Cloudflare Pages) modu: sunucu yok; veri dogrudan
+  // veri/gun.json'dan okunur. Taze ise cache-kiran yenileme, eskiyse yol goster.
+  let sunucuVar=false;
+  try{ const s=await fetch('saglik',{cache:'no-store'}); sunucuVar=s.ok && ((await s.text()).trim()==='ok'); }catch(e){}
+  if(!sunucuVar){
+    let tazeMi=false;
+    try{
+      const g=await fetch('veri/gun.json?nc='+Date.now(),{cache:'no-store'});
+      if(g.ok){ const j=await g.json(); tazeMi=!!(j&&j.Uretim&&j.Uretim!==eskih); }
+    }catch(e){}
+    if(tazeMi){ b.textContent='Tazelendi…'; location.href=location.pathname+'?t='+Date.now(); return; }
+    b.disabled=false; b.textContent='Veri yayında eski';
+    setTimeout(()=>{ b.textContent='PC’de üret → yayınla'; },2500);
+    setTimeout(()=>{ b.textContent=eski; delete b.dataset.busy; },6500);
+    return;
+  }
+  try{ await fetch('/api/tamir',{cache:'no-store'}); }catch(e){}
+  const t0=Date.now();
+  const iv=setInterval(async()=>{
+    try{
+      const r=await fetch('/api/gun?t='+Date.now(),{cache:'no-store'});
+      if(r.ok){ const j=await r.json();
+        if(j&&j.Uretim&&j.Uretim!==eskih){ clearInterval(iv); bits(); guncelle(); return; } }
+    }catch(e){}
+    if(Date.now()-t0>300000){ clearInterval(iv);
+      b.disabled=false; b.textContent='TJK meşgul — 10 dk sonra tekrar';
+      setTimeout(()=>{ b.textContent=eski; delete b.dataset.busy; },6000); }
+  },25000);
 }
 let OPEN_STATS={};
 function tumKosular(){ const out=[]; (DAYS||[]).forEach(d=>{ (d.Sehirler||[]).forEach(c=>{ (c.Kosular||[]).forEach(r=>out.push(r)); }); }); if(!out.length && DATA && DATA.Tarihler){ DATA.Tarihler.forEach(d=>{ (d.Sehirler||[]).forEach(c=>{ (c.Kosular||[]).forEach(r=>out.push(r)); }); }); } if(!out.length){ (DATA.Sehirler||[]).forEach(c=>{ (c.Kosular||[]).forEach(r=>out.push(r)); }); } return out; }
@@ -1041,58 +1109,9 @@ function jokeySatirlari(race, tab){
   arr.sort((a,b)=>{ const A=(a.Birincilik==null?-1:a.Birincilik), B=(b.Birincilik==null?-1:b.Birincilik); return B-A; });
   return arr;
 }
-// Gun verisi hizli modda jokey siralamsi icermez; tum kosular icin bir kez doldur.
-let JK_DOLDUR=false;
-async function tumJokeyleriDoldur(){
-  if(JK_DOLDUR) return;
-  JK_DOLDUR=true;
-  let degisti=false;
-  try{
-    const gun=currentDay()||{};
-    const iller=(gun.Sehirler||[]).filter(c=>(c.Kosular||[]).some(r=>!(r.JokeySira||[]).length && String(r.KosuKodu||'').charAt(0)!=='-'));
-    let sira=0;
-    const isci=async()=>{
-      while(sira<iller.length){
-        const c=iller[sira++];
-        try{
-          const tab=await jokeyTablo(c.SehirId);
-          if(!tab.length) continue;
-          (c.Kosular||[]).forEach(r=>{
-            if((r.JokeySira||[]).length) return;
-            if(String(r.KosuKodu||'').charAt(0)==='-') { r.JokeySira=[]; return; }
-            r.JokeySira=jokeySatirlari(r,tab);
-            degisti=true;
-          });
-        }catch(e){}
-      }
-    };
-    await Promise.all([isci(),isci(),isci()]);
-  }finally{
-    JK_DOLDUR=false;
-    if(degisti) try{ yerindeJokeyPanelleri(); }catch(e){}
-  }
-}
-// Sayfayi bastan cizmeden (kaydirma konumu bozulmasin) dolu jokey panellerini
-// var olan kosu kartlarinin icine yerinde ekle.
-function yerindeJokeyPanelleri(){
-  const secs=document.querySelectorAll('#app section.race');
-  const list=[];
-  if(cityIdx<0){
-    (currentDay().Sehirler||[]).forEach(c=>{ if(!c.Kosular||!c.Kosular.length) return; c.Kosular.forEach(r=>list.push(r)); });
-  }else{
-    const c=currentCity(); if(c) (c.Kosular||[]).forEach(r=>list.push(r));
-  }
-  if(secs.length!==list.length) return;
-  list.forEach((r,i)=>{
-    if(!(r.JokeySira||[]).length) return;
-    const sec=secs[i];
-    if(sec.querySelector('.panels')) return;
-    const b=sec.querySelector('.btn-stats'); if(!b) return;
-    const html=panelJockey(r); if(!html) return;
-    const d=document.createElement('div'); d.className='panels'; d.innerHTML=html;
-    b.parentNode.insertBefore(d,b);
-  });
-}
+// 28.12: kosu alti "Jokey basarisi" panelleri kaldirildi — at satirlarinda jokey
+// zaten gorunuyor; 3 iscili hipodrom tablosu fetch fldirgasi TJK yasagini tetikliyordu.
+// Analiz detayinda jokeySiraDoldur() istege bagli kaldi (tek hipodrom, tek istek).
 // Analizde JokeySira bos geldiyse (hizli gun verisi) hipodromun TJK jokey tablosundan doldur.
 async function jokeySiraDoldur(race){
   if(!race || (race.JokeySira||[]).length) return;
@@ -1225,6 +1244,25 @@ function horseTable(race){
     const n = Number(h.Gny);
     return Number.isFinite(n) ? n.toFixed(2).replace('.',',') : esc(h.Gny);
   };
+  // 28.12: koşu içi HP + kilo yüzdeleri ve "neyle ara?" önerisi (dışarıda sürpriz avı).
+  // Yüzde = koşu içindeki konum: HP% 100 → en yüksek HP; Kilo% 100 → en hafif kilo.
+  const say = x => { const n=Number(String(x==null?'':x).replace(',','.')); return Number.isFinite(n)?n:null; };
+  const kiloOf = h => say(h.Kilo!=null && String(h.Kilo).trim()!=='' ? h.Kilo : h.KiloText);
+  const hps=(race.Atlar||[]).map(h=>say(h.HP)).filter(v=>v!=null&&v!==0);
+  const kls=(race.Atlar||[]).map(kiloOf).filter(v=>v!=null);
+  const hpPct = h => { const v=say(h.HP); if(v==null||v===0||hps.length<3) return null;
+    return Math.round(100*hps.filter(x=>x<=v).length/hps.length); };
+  const klPct = h => { const v=kiloOf(h); if(v==null||kls.length<3) return null;
+    return Math.round(100*kls.filter(x=>x>=v).length/kls.length); };
+  const hpAralik = hps.length? Math.max(...hps)-Math.min(...hps) : 0;
+  const klAralik = kls.length? Math.max(...kls)-Math.min(...kls) : 0;
+  const ipucu = String(race.Tip||'')+' '+String(race.Grup||'');
+  let oneri;
+  if(/handikap/i.test(ipucu)) oneri="Handikap koşusu — kilo HP'den türer: sürprizi önce <b>HP yüzdesi</b>yle ara, kilo onun yansıması.";
+  else if(hps.length<3||hpAralik<=8) oneri='HP fark yaratmıyor (aralık dar) → <b>kilo/aprantı indirimi</b> + jokey-form öne çıkar.';
+  else if(klAralik<=2) oneri='Kilo dağı dar → sürpriz adayı <b>HP yüzdesi</b>nde aranır.';
+  else oneri='İkisi de fark yaratıyor → <b>yüksek HP + düşük kilo</b> kesişimine bak.';
+  const pctYol = (v,txt) => v==null ? '' : `<div class="small" style="opacity:.75" title="${txt}">%${v}</div>`;
   (race.Atlar||[]).forEach(h=>{
     const agf = h.AgfRank!=null ? ('#'+esc(h.AgfRank)) : (h.AgfPct!=null? ('%'+esc(h.AgfPct)) : '—');
     const ji = jockeyInfoOf(race, h.JokeyId);
@@ -1243,8 +1281,8 @@ function horseTable(race){
       <td class="name"><span class="at-ad">${esc(h.At)}</span>${zeminBadge(race,h.AtId)}${(typeof soyRozet==='function')?soyRozet(h,race):''}${hhTxt}<div class="at-mini" onclick="this.classList.toggle('acik')" title="Dokun: mesafe ve orijin">M: ${mesafeBadge(race,h.AtId)} · ${esc(orijin)||'—'}</div></td>
       <td>${jtxt}</td>
       <td class="num hide-s">${esc(h.Yas)}</td>
-      <td class="num">${esc(h.KiloText)}</td>
-      <td class="num">${h.HP!=null?esc(h.HP):'—'}</td>
+      <td class="num">${esc(h.KiloText)}${pctYol(klPct(h),'Kilo yüzdesi: bu kilodan daha ağır atların oranı (100 = koşunun en hafifi)')}</td>
+      <td class="num">${h.HP!=null?esc(h.HP):'—'}${pctYol(hpPct(h),'HP yüzdesi: koşu içindeki HP konumu (100 = en yüksek HP)')}</td>
       <td class="num hide-s">${esc(h.St)}</td>
       <td class="num">${agf}</td>
       ${hasGny?`<td class="num" title="Ganyan (sonuç)">${gnyTxt(h)}</td>`:''}
@@ -1256,7 +1294,7 @@ function horseTable(race){
       <td>${surfaceBadge(race,h.AtId)}</td>
     </tr>`;
   });
-  return `<div style="overflow:auto"><table>
+  return `<div class="small" style="margin:3px 2px 5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px">🔎 ${oneri}</div><div style="overflow:auto"><table>
     <thead><tr>
       <th class="num">No</th><th>At</th><th>Jokey (dönem)</th><th class="num hide-s">Yaş</th>
       <th class="num">Kilo</th><th class="num">HP</th><th class="num hide-s">St</th><th class="num">AGF</th>
@@ -1285,53 +1323,10 @@ function panelSelection(race){
   return `<div class="panel"><h4>Seçim (sinyal özeti)</h4>${onc}${fk}${rows}
     <div class="note">Ağırlıklar: ${esc(S.Agirliklar||'')}. Hedef: 1. seçim favori adayı, 2-3 plase. F=form, P=pist, M=mesafe, HP=tip/handikap, J=bu ilde jokey, İ=idman, 2=ikili geçme. Yatırım tavsiyesi değildir.</div></div>`;
 }
-let JK_RACE_SIRA={};   // kosu kodu -> 'D1' (birincilik sayisi) | 'PCT' (galibiyet %)
 function jokeyOran(j){
   return (j.Galibiyet!=null)?j.Galibiyet:((j.Birincilik!=null&&j.Kosu>0)?Math.round(100*j.Birincilik/j.Kosu):null);
 }
-function jkPanelSirala(kosu, mod){
-  try{
-    JK_RACE_SIRA[String(kosu)]=mod;
-    let bul=null;
-    (currentDay().Sehirler||[]).forEach(c=>(c.Kosular||[]).forEach(r=>{ if(String(r.KosuKodu)===String(kosu)) bul=r; }));
-    if(!bul) return;
-    const res=document.getElementById('jkpan-'+String(kosu));
-    if(!res) return;
-    const tmp=document.createElement('div'); tmp.innerHTML=panelJockey(bul);
-    if(tmp.firstElementChild) res.outerHTML=tmp.firstElementChild.outerHTML;
-  }catch(e){}
-}
-function panelJockey(race){
-  const arr=(race.JokeySira||[]).slice();
-  const yd=String(race.KosuKodu||'').charAt(0)==='-' || !!race.Yabanci;
-  // Panel verisi yokken KAYBOLMASIN; kullanici "kaldirildi" sanmasin (19.12).
-  if(!arr.length && !race.__detay) return `<div class="panel"><h4>Jokey başarısı</h4><div class="small">${yd?'Yurt dışı koşu — TJK bu hipodrom için jokey istatistiği yayınlamıyor.':'Veri henüz yok — TJK yoğun olabilir. Veriler gelince kendiliğinden dolar.'}</div></div>`;
-  if(!arr.length) return `<div class="panel"><h4>Jokey başarısı</h4><div class="small">${yd?'Yurt dışı koşu — TJK bu hipodrom için jokey istatistiği yayınlamıyor.':'Veri yok (TJK jokey tablosu alınamadı).'}</div></div>`;
-  const mod=JK_RACE_SIRA[String(race.KosuKodu)]||'D1';
-  arr.sort((a,b)=>{
-    if(mod==='PCT'){
-      const A=(jokeyOran(a)==null?-1:jokeyOran(a)), B=(jokeyOran(b)==null?-1:jokeyOran(b));
-      if(B!==A) return B-A;
-    } else {
-      const A=(a.Birincilik==null?-1:a.Birincilik), B=(b.Birincilik==null?-1:b.Birincilik);
-      if(B!==A) return B-A;
-    }
-    return String(a.Jokey||'').localeCompare(String(b.Jokey||''),'tr');
-  });
-  const kk=esc(race.KosuKodu);
-  const sbtn=(k,l)=>`<span class="jk-sirala" onclick="jkPanelSirala('${kk}','${k}')" style="cursor:pointer;padding:3px 8px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;${mod===k?'background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700':''}">${l}</span>`;
-  const btnlar=`<div style="display:flex;gap:6px;align-items:center;margin:2px 0 7px">${sbtn('D1','1. sayısı')}${sbtn('PCT','galibiyet %')}</div>`;
-  let rows='';
-  arr.forEach((j,i)=>{
-    const kosu=(j.Kosu!=null)?`${j.Kosu} koşu`:'';
-    const oran=jokeyOran(j);
-    const yuz=(oran!=null)?`%${oran} galibiyet`:(j.Ilk5!=null?`%${j.Ilk5} ilk5`:'');
-    const alt=[kosu,yuz].filter(Boolean).join(' · ');
-    const sag=`<b>${j.Birincilik==null?'—':j.Birincilik}</b> <span class="small">bir.${oran!=null?' · %'+oran:' yok'}</span>`;
-    rows+=`<div class="rank"><span><b>${i+1}.</b> ${esc(j.Jokey)} <span class="small">(${esc(j.At)})</span>${alt?`<div class="small">${alt}</div>`:''}</span><span>${sag}</span></div>`;
-  });
-  return `<div class="panel" id="jkpan-${kk}"><h4>Jokey başarısı — ${DONEM}, bu hipodrom</h4>${btnlar}${rows}<div class="note">Koşu/galibiyet = jokeyin bu hipodromdaki sezon toplamı (TJK); % = birincilik yüzdesi. “1. sayısı” / “galibiyet %” ile sırala.</div></div>`;
-}
+// panelJockey + jkPanelSirala 28.12'de kaldırıldı (mükerrer yük — bkz. jokeySiraDoldur üstü not).
 function panelH2H(race){
   const h=race.IkiliGecme;
   if(!h||!h.Liste||!h.Liste.length) return `<div class="panel"><h4>Rakip geçmişi</h4><div class="small">Veri yok</div></div>`;
@@ -1980,7 +1975,6 @@ function raceCard(race, idx){
       ${hasAnalysis
         ? `<div class="panels">
         ${panelSelection(race)}
-        ${panelJockey(race)}
         ${panelH2H(race)}
         ${panelOrigin(race)}
         ${panelConsensus(race)}
@@ -1992,7 +1986,7 @@ function raceCard(race, idx){
         : ''}
       <button class="btn-stats" onclick="event.stopPropagation(); analizYukle('${esc(race.KosuKodu)}')">${hasAnalysis?'Ayrıntılı analizi yenile':'Ayrıntılı analizi yükle (jokey · kum/çim · ikili geçme · istatistik)'}</button>
       <button class="btn-stats ikincil" onclick="event.stopPropagation(); var k='${esc(race.KosuKodu)}'; var e=document.getElementById('${id}s'); var sh=(e.style.display==='none'); e.style.display=sh?'block':'none'; OPEN_STATS[k]=sh;">İstatistik ▾</button>
-      <div id="${id}s" style="display:${OPEN_STATS[String(race.KosuKodu)]?'block':'none'}">${statsPanel(race)}</div>
+      <div id="${id}s" style="display:${(OPEN_STATS[String(race.KosuKodu)]||race.Istatistik)?'block':'none'}">${statsPanel(race)}</div>
     </div>
   </section>`;
 }
@@ -2076,8 +2070,6 @@ window.addEventListener('load', fitHeader);
 function render(){
   renderSub(); renderDateNav(); renderCities(); renderScope(); renderRaceChips(); renderSideJockey();
   try{ kuponCiz(); }catch(e){}
-  // Kosu altindaki "jokey basarisi" hizli veride bos gelir; bir kez arka planda doldur.
-  setTimeout(function(){ try{ tumJokeyleriDoldur(); }catch(e){} }, 30);
   requestAnimationFrame(fitHeader);
   if(!OTO_BASLADI){
     OTO_BASLADI=true;
