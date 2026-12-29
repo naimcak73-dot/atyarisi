@@ -1,4 +1,4 @@
-param([int]$IntervalMin = 1440)
+﻿param([int]$IntervalMin = 1440)
 # Sunucu icinde arka planda calisir: istatistik kutuphanesini doldurur/tazeler.
 # - Kuyrukta is varsa 3 dakikada bir birkac isi isler (kullanici bekletilmez).
 # - Tam tarama gunde bir yapilir (TJK'yi bos yere yormamak icin).
