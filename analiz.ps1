@@ -35,19 +35,50 @@ $script:Blocked = @{}
 # Eski 400 ms bosluk + kirilmaz hiz TJK'yi kizistirip IP'mizi saatlerce kilitleyebiliyordu.
 $script:TjkCoolUntil = [datetime]::MinValue
 $script:TjkGapMs      = 1500
-# Ziyaret tarifesi (29.12 kullanici karari): TJK'yi taciz yerine ~35 dakikada bir yokla.
-# Arada her sey disk onbelleginden servis edilir; zamanina sadece yeni ziyeret penceresi
-# (4 dk'lik kisik patika) acilir. 429 gelirse pencere kapanir + 30 dk dinlenilir.
+# Ziyaret tarifesi (29.12 kullanici karari; 30.12 sadeleştirme): TJK'yi taciz yerine ~40 dakikada bir yokla.
+# Arada her sey disk onbelleginden servis edilir; zamanina sadece yeni ziyaret penceresi
+# (3 dk'lik kisik patika) acilir. 429 gelirse pencere kapanir + 30 dk dinlenilir.
+# Ek olarak: altili odakli uygulama -> ALTILI ILK AYAGINA ~40 dk kala blok basina BIR kez
+# net cekim penceresi acilir (Test-AltiliYakin). Alti basladiktan sonra ek zorlama yoktur.
 # Durum veri\tjk-ziyaret.txt'te tutulur -> ikinci sunucu/caliisan da ayni disipline uyar.
-$script:TjkVisitMin = 35
+$script:TjkVisitMin = 40
 function Get-TjkZiyaretDosya {
     $root = if ($script:Root) { $script:Root } else { $PSScriptRoot }
     Join-Path (Join-Path $root 'veri') 'tjk-ziyaret.txt'
 }
+function Test-AltiliYakin {
+    # 30.12: altili ilk ayagina 30-45 dk kala (hedef ~40 dk) ve bu blok icin henuz net
+    # cekim yapilmadiysa anahtar dondurur ('yyyy-MM-dd|SehirId|st'); yoksa $null.
+    try {
+        $root = if ($script:Root) { $script:Root } else { $PSScriptRoot }
+        $vf = Join-Path $root 'veri'
+        $f = Join-Path $vf 'altili-saatleri.json'
+        if (-not (Test-Path $f)) { return $null }
+        $j = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        $bugun = [DateTime]::UtcNow.AddHours(3).ToString('yyyy-MM-dd')
+        if ([string]$j.tarih -ne $bugun) { return $null }
+        $now = if ($script:SimdiTest) { [datetime]$script:SimdiTest } else { Get-Date }
+        $kullanilan = @{}
+        $kf = Join-Path $vf 'tjk-ziyaret-altili.txt'
+        if (Test-Path $kf) { foreach ($l in @(Get-Content $kf -Encoding UTF8 -ErrorAction SilentlyContinue)) { $s = ([string]$l).Trim(); if ($s) { $kullanilan[$s] = $true } } }
+        foreach ($b in @($j.bloklar)) {
+            if (-not $b -or -not $b.ilk) { continue }
+            $anahtar = $bugun + '|' + [string]$b.k
+            if ($kullanilan.ContainsKey($anahtar)) { continue }
+            $t = [datetime]::MinValue
+            $ts = ([string]$b.ilk).Replace('.', ':')
+            if (-not [datetime]::TryParseExact($ts, 'HH:mm', $script:CIV, 'None', [ref]$t)) { continue }
+            $t = $now.Date.Add($t.TimeOfDay)
+            $dk = ($t - $now).TotalMinutes
+            if ($dk -ge 30 -and $dk -le 45) { return $anahtar }
+        }
+    } catch {}
+    return $null
+}
 function Test-TjkZiyaret {
     # Ziyaret penceresi açıksa/zamanı geldiyse $true (ve gerekirse yeni pencere acar).
     $f = Get-TjkZiyaretDosya
-    $now = Get-Date
+    $now = if ($script:SimdiTest) { [datetime]$script:SimdiTest } else { Get-Date }
     $next = [datetime]::MinValue; $win = [datetime]::MinValue
     try {
         if (Test-Path $f) {
@@ -60,13 +91,36 @@ function Test-TjkZiyaret {
     } catch {}
     if ($now -lt $win) { return $true }
     if ($now -ge $next) {
-        $win = $now.AddMinutes(4); $next = $now.AddMinutes($script:TjkVisitMin)
+        $win = $now.AddMinutes(3); $next = $now.AddMinutes($script:TjkVisitMin)
         try {
             $tmp = "$f.tmp"
             [IO.File]::WriteAllText($tmp, $next.ToString('s', $script:CIV) + '|' + $win.ToString('s', $script:CIV))
             Move-Item -LiteralPath $tmp -Destination $f -Force -ErrorAction Stop
         } catch {}
         return $true
+    }
+    # 30.12: altili ilk ayagina ~40 dk kala TEK net cekim penceresi (blok basina bir kez).
+    # Taban 40 dk dongusu degismez; son ziyaret 15 dk'dan yeniyse ikinci pencere acilmaz.
+    $alt = $null
+    try { $alt = Test-AltiliYakin } catch {}
+    if ($alt) {
+        $sonZiy = if ($next -gt [datetime]::MinValue) { $next.AddMinutes(-$script:TjkVisitMin) } else { [datetime]::MinValue }
+        if (($now - $sonZiy).TotalMinutes -ge 15) {
+            $win = $now.AddMinutes(3)
+            try {
+                $tmp = "$f.tmp"
+                [IO.File]::WriteAllText($tmp, $next.ToString('s', $script:CIV) + '|' + $win.ToString('s', $script:CIV))
+                Move-Item -LiteralPath $tmp -Destination $f -Force -ErrorAction Stop
+            } catch {}
+            try {
+                $kf = Join-Path (Join-Path $script:Root 'veri') 'tjk-ziyaret-altili.txt'
+                $bugunK = [DateTime]::UtcNow.AddHours(3).ToString('yyyy-MM-dd')
+                $eski = @()
+                if (Test-Path $kf) { $eski = @(Get-Content $kf -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { ([string]$_).StartsWith($bugunK) }) }
+                Set-Content -Path $kf -Value @($eski + $alt) -Encoding utf8
+            } catch {}
+            return $true
+        }
     }
     return $false
 }
@@ -75,7 +129,7 @@ function Set-TjkZiyaret([bool]$Ac, [int]$DinlenmeDk = 0) {
     # Ac=false: pencereyi kapat + uzun dinlen (429 cezasi).
     $f = Get-TjkZiyaretDosya
     $now = Get-Date
-    $win = $(if ($Ac) { $now.AddMinutes(4) } else { $now })
+    $win = $(if ($Ac) { $now.AddMinutes(3) } else { $now })
     $dl = $(if ($DinlenmeDk -gt 0) { $DinlenmeDk } elseif ($Ac) { $script:TjkVisitMin } else { 30 })
     $next = $now.AddMinutes($dl)
     try {
