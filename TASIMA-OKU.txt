@@ -1,0 +1,37 @@
+﻿AT YARISI ANALİZİ — BAŞKA BİLGİSAYARA TAŞIMA
+=============================================
+
+USB ile taşımak sorunsuzdur; program kurulumu ve yönetici hakkı gerekmez.
+
+ADIMLAR
+-------
+1) Klasörün TAMAMINI kopyala (USB → yeni PC'nin masaüstü).
+   - "cache" klasörü ~1,7 GB ham TJK sayfasıdır; kopyalamasan da olur,
+     program gerektiğinde yeniden oluşturur. Kopyayı hızlandırmak için atlayabilirsin.
+   - "veri" klasörünü MUTLAKA kopyala: hazır istatistik/analiz önbelleği oradadır.
+2) Yeni PC'de bir kez KUR-ATYARISI.cmd'ye çift tıkla.
+   → Masaüstüne "At Yarisi Analizi" kısayolu kurulur.
+3) Bundan sonra masaüstündeki kısayoldan aç. Sunucu 127.0.0.1:8770'de başlar,
+   tarayıcı kendiliğinden açılır.
+
+GEREKENLER
+----------
+- Windows + PowerShell (Windows'ta hazır gelir).
+- İnternet (TJK verisi canlı çekilir; gün içinde önbellekten hızlı açılır).
+- Port 8770 boş olmalı. Doluysa program 8771-8790 arası boş portu kendisi seçer.
+
+NOTLAR
+------
+- Dosya yolları sabit değil; klasör nereye kopyalanırsa oradan çalışır.
+- Logo tarayıcıda değiştirilmişse o PC'de yeniden seçmek gerekir (dosyadaki logo gelir).
+- Telefonda kullanım: GitHub Pages sitesi (naimcak73-dot.github.io/atyarisi).
+  Yerel Cloudflare tüneli için "bin\cloudflared.exe" gerekir; şu an klasörde yok,
+  telefonda yayındaki siteyi kullan.
+- Önbellek şişerse: "cache" klasörünü silmek güvenlidir (yeniden oluşur).
+
+GUNCELLEME (30.12.2026)
+-----------------------
+- KUR-ATYARISI.cmd artik masaustu kisayolunun yaninda gunluk 07:30 nobetini de kurar
+  (bilgisayar ACILISINA hicbir sey eklemez). PC 07:30'da kapaliysa gorev acilinca telafi eder.
+- Nobet, 07:30'da veri tazelendikten sonra GitHub yayinini de tetikler (gh.exe yoksa sessiz gecer).
+- 'cache' klasoru 14 gunden eski TJK sayfalari nobette kendiliginden budanir.
