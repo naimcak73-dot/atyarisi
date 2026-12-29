@@ -7,7 +7,14 @@ $root = $PSScriptRoot
 $veri = Join-Path $root 'veri'
 if (-not (Test-Path $veri)) { New-Item -ItemType Directory -Path $veri -Force | Out-Null }
 $log = Join-Path $veri 'toplama.log'
-function Log($m) { try { Add-Content -Path $log -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + ' ' + $m) -Encoding utf8 } catch {} }
+function Log($m) { try {
+    Add-Content -Path $log -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + ' ' + $m) -Encoding utf8
+    $li = Get-Item $log -ErrorAction SilentlyContinue
+    if ($li -and $li.Length -gt 1048576) {
+        $sat = @(Get-Content $log -Encoding UTF8 -ErrorAction SilentlyContinue)
+        if ($sat.Count -gt 3000) { Set-Content -Path $log -Value $sat[($sat.Count-3000)..($sat.Count-1)] -Encoding utf8 }
+    }
+} catch {} }
 
 function Get-Port {
     foreach ($pp in 8770..8795) {
@@ -159,6 +166,7 @@ Log ('doldur: {0} is' -f $isler.Count)
 # Once tamamlanmis/gecerli olanlari atla
 $basarili = 0; $atlanan = 0; $hata = 0; $sayac = 0
 $hataSayac = @{}   # kuyruk kaydı -> art arda başarısızlık sayısı
+$tkKapali = 0      # 30.12: TJK bekleme/429 -> arka arkaya 2 kez gelirse tur kesilir
 foreach ($is in $isler) {
     # Kalici blokedeki isler bütçeden yemeksin; kuyrukta kalmis sa düştür.
     if ($bloke.ContainsKey((BlokeAnahtar $is))) {
@@ -195,6 +203,11 @@ foreach ($is in $isler) {
             if (-not $durum -and $o.Hazirlaniyor) { $durum = 'hazirlaniyor (TJK yanıt vermedi)' }
             if (-not $durum) { $durum = ('kosu=' + $o.KosuSayisi) }
             Log ("doldur ..: {0} / sehir {1} -> {2}" -f $is.Tip, $is.Sehir, $durum)
+            # 30.12: TJK bekleme penceresi kapaliysa (olumsuz onbellek) kalan isleri denemeden bitir.
+            if ($durum -match 'TJK yoğun|TJK şu an yanıt vermiyor|Bekleme:') {
+                $tkKapali++
+                if ($tkKapali -ge 2) { Log 'doldur: TJK penceresi kapali - tur kesildi (kalan isler sonraki tura)'; break }
+            } else { $tkKapali = 0 }
             # TJK'da karsiligi olmayan tip: kuyrukta sonsuz tekrar etmesin.
             # "Koşu tipi eşlenemedi" mesajı da zehir kaydıydı — temizlenmiyordu.
             if ($durum -match 'ayrıştırılamadı|ayristirilamadi|bulunamadı|bulunamadi|eşlenemedi|eslenemedi') {
