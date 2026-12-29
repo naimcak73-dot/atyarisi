@@ -387,6 +387,45 @@ function Tazele-Yorum($p) {
     } } }
 }
 
+function Save-AltiliSaatleri($p, [string]$tarih) {
+    # 30.12: altili bloklarinin ilk/son kosu saatleri -> veri\altili-saatleri.json
+    # Test-TjkZiyaret bunu okuyup altilinin ilk ayagina ~40 dk kala TEK net cekim penceresi acar.
+    try {
+        if (-not $p) { return }
+        $d = [datetime]::MinValue
+        if (-not [datetime]::TryParseExact($tarih, 'dd/MM/yyyy', $script:CIV, 'None', [ref]$d)) { return }
+        if ($d.Date -ne [DateTime]::UtcNow.AddHours(3).Date) { return }   # yalniz bugun
+        $bloklar = @()
+        foreach ($day in @($p.Tarihler)) {
+            if (-not $day) { continue }
+            foreach ($c in @($day.Sehirler)) {
+                if (-not $c -or ([string]$c.Ad) -match '^Karma') { continue }
+                $ks = @($c.Kosular | Where-Object { $_ })
+                if ($ks.Count -lt 6) { continue }
+                $starts = @(1)
+                if ($ks.Count -ge 8) { $starts += 3 } elseif ($ks.Count -eq 7) { $starts += 2 }
+                foreach ($st in $starts) {
+                    $arr = @()
+                    foreach ($r in $ks) { $no = 0; [void][int]::TryParse([string]$r.KosuNo, [ref]$no); if ($no -ge $st -and $no -lt ($st + 6)) { $arr += $r } }
+                    if ($arr.Count -ne 6) { continue }
+                    $nums = @($arr | ForEach-Object { $n = 0; [void][int]::TryParse([string]$_.KosuNo, [ref]$n); $n } | Sort-Object)
+                    $ok = $true; for ($i = 0; $i -lt 6; $i++) { if ($nums[$i] -ne ($st + $i)) { $ok = $false; break } }
+                    if (-not $ok) { continue }
+                    $ilkR = $arr | Where-Object { ([string]$_.KosuNo) -eq ([string]$st) } | Select-Object -First 1
+                    $sonR = $arr | Where-Object { ([string]$_.KosuNo) -eq ([string]($st + 5)) } | Select-Object -First 1
+                    $ilkS = ([string]$ilkR.Saat).Trim().Replace('.', ':')
+                    $sonS = ([string]$sonR.Saat).Trim().Replace('.', ':')
+                    $bloklar += [pscustomobject]@{ k = ([string]$c.SehirId + '|' + [string]$st); sehir = [string]$c.Ad; ilk = $ilkS; son = $sonS }
+                }
+            }
+        }
+        $f = Join-Path (Join-Path $script:Root 'veri') 'altili-saatleri.json'
+        $obj = [pscustomobject]@{ tarih = $d.ToString('yyyy-MM-dd', $script:CIV); bloklar = @($bloklar) }
+        $tmp = "$f.tmp"
+        [IO.File]::WriteAllText($tmp, ($obj | ConvertTo-Json -Depth 5 -Compress), (New-Object Text.UTF8Encoding($false)))
+        Move-Item -LiteralPath $tmp -Destination $f -Force -ErrorAction SilentlyContinue
+    } catch {}
+}
 function Remove-KarmaCity($p) {
     # 30.12: Karma = birlestirilmis bahis programi; ayni kosular baska sehir altinda zaten var.
     # TJK yolu eliyordu ama onbellek/ebayi yollarindan sizabiliyordu -> her yolda burada elenir.
@@ -400,7 +439,7 @@ function Remove-KarmaCity($p) {
 }
 function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
     $p = Build-PayloadIc $tarih $hizli $Zorla
-    if ($p) { try { Merge-EbayiCities $p $tarih | Out-Null } catch {} ; try { Inherit-TamPayload $p $tarih | Out-Null } catch {} ; try { Tazele-Yorum $p } catch {} ; try { Remove-KarmaCity $p } catch {} ; return $p }
+    if ($p) { try { Merge-EbayiCities $p $tarih | Out-Null } catch {} ; try { Inherit-TamPayload $p $tarih | Out-Null } catch {} ; try { Tazele-Yorum $p } catch {} ; try { Remove-KarmaCity $p } catch {} ; try { Save-AltiliSaatleri $p $tarih } catch {} ; return $p }
     # TJK hic veri vermedi: günü tumuyle ebayi'den kur (yaris gunu ekran bos kalmasin).
     try {
         $gun = Get-EbayiGun $tarih
@@ -418,6 +457,7 @@ function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
                 }
                 try { Tazele-Yorum $np } catch {}
                 try { Remove-KarmaCity $np } catch {}
+                try { Save-AltiliSaatleri $np $tarih } catch {}
                 return $np
             }
         }
@@ -426,7 +466,8 @@ function Build-Payload([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
 }
 function Build-PayloadIc([string]$tarih, [bool]$hizli, [bool]$Zorla = $false) {
     $script:Hizli = [bool]$hizli
-    if ($Zorla) { try { Set-TjkZiyaret $true } catch {} }  # Onar/tazele: ziyaret tarifesi askiya alinir
+    # 30.12: Zorla (tazele=1 / Guncele) artik ziyaret tarifesini ATLAMAZ — TJK'yi taciz yok.
+    # Pencereyi yalniz Onar dugmesi (/api/tamir) bilincli olarak acar; tarife 40 dk + altili oncesi tek cekim.
     $ek = if ($script:Yabanci) { '-yd' } else { '' }
     $cf = Get-PayloadCacheFile $tarih $ek
     $d = [datetime]::MinValue
@@ -1157,6 +1198,7 @@ function Handle-Client($client, $config) {
             # ayrik gizli sureclerle nazik tazeleme tetikle (ayni mutex/soğuma korunur).
             $tLog = { param($m) try { [IO.File]::AppendAllText((Join-Path $script:Root 'veri\tamir-debug.log'), ((Get-Date).ToString('s') + ' ' + $m + "`n")) } catch {} }
             & $tLog 'DAL: giris'
+            try { Set-TjkZiyaret $true } catch {}   # Onar: kullanici bilincli istegi -> tek ziyaret penceresi acilir
             $rapor = @()
             try {
                 $vk = Join-Path $script:Root 'veri'
